@@ -1,0 +1,84 @@
+QUAL É O JOGO MAIS DOIDO E PORQUE É POE2?
+Feito pelo Thedoldi Master of the Universe / Made by Thedoldi Master of the Universe
+Overlay para Path of Exile 2, versão {VERSAO}
+(English below)
+
+COMO ABRIR
+1. Extraia o zip inteiro para uma pasta sua, como Documentos. Não abra de dentro do zip.
+2. Abra "My PoE2 Overlay.exe". Aparece uma bolinha na tela: clique nela para abrir o painel.
+3. O Windows pode avisar que não conhece o programa, porque ele não tem assinatura digital.
+   Só continue se você confia em quem mandou: "Mais informações" e "Executar assim mesmo".
+4. No jogo, use "Janela" ou "Janela sem borda" (Opções > Gráficos).
+
+O QUE JÁ FUNCIONA SEM INSTALAR NADA
+- Preço: passe o mouse num item do jogo e aperte Ctrl+C.
+- Preços do inventário aberto: Ctrl+Shift+E.
+- Guia da campanha, com as recompensas permanentes de cada ato.
+
+PARA COMPARAR ITENS COM A SUA BUILD (opcional)
+1. Instale o Path of Building do PoE2, que é grátis (o arquivo que termina em Setup.exe):
+   https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest
+2. Nele, importe o seu personagem e clique em Save.
+3. No overlay, abra a área Build e clique em "Conferir de novo".
+Não precisa instalar Ubuntu nem WSL.
+O overlay mantém o Path of Building atualizado. Dá para desligar isso nos Ajustes.
+
+ATUALIZAÇÕES
+Quando sai uma versão nova, o overlay avisa. Ele só instala se você clicar, e volta para a
+versão anterior se a nova não abrir. Seus ajustes e builds ficam como estão.
+Página oficial: https://github.com/thedoldi/overlay-poe2/releases/latest
+
+SE ALGO NÃO FUNCIONAR
+- Os preços na tela (Ctrl+Shift+E) não leem nada: adicione o idioma Inglês (Estados Unidos)
+  no Windows, em Configurações > Hora e idioma.
+- Fechar de verdade: ícone perto do relógio, botão direito, Sair.
+- Desinstalar: feche o overlay, apague esta pasta e a pasta %APPDATA%\my-poe2-overlay.
+
+Precisa de Windows 10 (versão 1903 ou mais nova) ou Windows 11, de 64 bits.
+O programa não pede a sua senha, não envia teclas nem cliques ao jogo e não lê a memória dele.
+Não é afiliado à Grinding Gear Games nem aprovado por ela.
+
+------------------------------------------------------------
+
+ENGLISH
+
+HOW TO OPEN IT
+1. Extract the whole zip into a folder of yours, such as Documents. Do not run it from inside the zip.
+2. Open "My PoE2 Overlay.exe". A small round icon appears on screen: click it to open the panel.
+3. Windows may warn that it does not know this program, because it has no digital signature.
+   Go on only if you trust the person who sent it: "More info", then "Run anyway".
+4. In the game, use "Windowed" or "Windowed Fullscreen" (Options > Graphics).
+The language is the first option in Settings.
+
+WHAT WORKS WITH NOTHING ELSE INSTALLED
+- Price: hover an item in the game and press Ctrl+C.
+- Prices of the open inventory: Ctrl+Shift+E.
+- Campaign guide, with the permanent rewards of each act.
+
+TO COMPARE ITEMS WITH YOUR BUILD (optional)
+1. Install Path of Building for PoE2, which is free (the file ending in Setup.exe):
+   https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest
+2. Import your character there and click Save.
+3. In the overlay, open the Build area and click "Check again".
+You do not need Ubuntu or WSL.
+The overlay keeps Path of Building up to date. You can turn that off in Settings.
+
+UPDATES
+The overlay tells you when there is a new version. It installs only when you click, and goes back to
+the previous version if the new one does not open. Your settings and builds stay as they are.
+Official page: https://github.com/thedoldi/overlay-poe2/releases/latest
+
+IF SOMETHING DOES NOT WORK
+- Prices on screen (Ctrl+Shift+E) read nothing: add the language English (United States)
+  in Windows, under Settings > Time & language.
+- To really close it: icon near the clock, right-click, Quit.
+- To remove it: close the overlay, delete this folder and the folder %APPDATA%\my-poe2-overlay.
+
+It needs 64-bit Windows 10 (version 1903 or newer) or Windows 11.
+The program does not ask for your password, sends no keys or clicks to the game and does not read its memory.
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+------------------------------------------------------------
+Licenças / Licences: LICENSE (Electron), LICENSES.chromium.html,
+resources\app\motor-pob\terceiros (Path of Building, LuaJIT, zlib),
+resources\app\dados\LICENCA-exiled-exchange-2.txt

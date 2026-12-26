@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'"><title>Qual é o jogo mais doido e porque é POE2?</title><link rel="stylesheet" href="ajustes.css"></head>
+<body><h1>Settings</h1>
+<label>Language<select id="idioma"></select></label>
+<fieldset><legend>Path of Building</legend>
+<label class="caixa"><input type="checkbox" id="pobLigado"> Calculate how each item changes my build</label>
+<label for="codigo">Import a build<textarea id="codigo" rows="2" spellcheck="false" placeholder="Paste a Path of Building code, or a pobb.in, maxroll or poe.ninja link"></textarea></label>
+<div class="com"><input id="nomeBuild" placeholder="Name (optional)" maxlength="60"><button id="importar">Import and use</button></div>
+<label>Build<select id="build"></select></label>
+<label>Path of Building folder<span class="com"><input id="pobPasta" readonly><button id="pobEscolher">Choose…</button></span></label>
+<label class="caixa"><input type="checkbox" id="pobAtualizar"> Keep Path of Building up to date</label>
+<div class="com"><button id="verificar">Check now</button><output id="versaoPob"></output></div>
+<label>Run the calculator<select id="distro"></select></label>
+<div class="com"><button id="testar">Test the calculator</button><output id="resultado"></output></div>
+</fieldset>
+<fieldset><legend>Prices</legend>
+<label>League<select id="liga"></select></label>
+<label>First search accepts mods from <span class="com"><input type="number" id="fator" min="50" max="100" step="5"> % of the item value</span></label>
+</fieldset>
+<fieldset><legend>Hotkeys (click a box, then press the keys)</legend><div id="teclas"></div><p id="erroTecla" role="alert"></p></fieldset>
+<fieldset><legend>Panel and game</legend>
+<label class="caixa"><input type="checkbox" id="comecaIcone"> Start as a small icon</label>
+<label>Panel size<select id="zoom"><option value="0.85">Small</option><option value="1">Normal</option><option value="1.2">Large</option><option value="1.45">Very large</option><option value="1.7">Huge</option></select></label>
+<label>Client.txt<span class="com"><input id="log" readonly><button id="logEscolher">Choose…</button></span></label>
+</fieldset>
+<fieldset id="cxNovidade" hidden><legend>Overlay updates</legend>
+<label class="caixa"><input type="checkbox" id="avisarVersao"> Tell me when there is a new version</label>
+<div class="com"><button id="olharVersao">Check now</button><output id="novidade"></output></div>
+</fieldset>
+<div class="com"><button id="reiniciar">Restart overlay</button><button id="sair">Quit</button></div>
+<p><b>Qual é o jogo mais doido e porque é POE2?</b><br><span>Made by Thedoldi Master of the Universe</span></p>
+<p class="fraco" id="versao"></p>
+<script src="idiomas.js"></script><script src="ajustes.js"></script></body></html>

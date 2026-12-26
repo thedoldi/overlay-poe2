@@ -1,0 +1,4 @@
+node_modules/
+saida/
+# imagens de teste tiradas da tela de alguém ficam só no computador de quem testa
+testes/*.gz

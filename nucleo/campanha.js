@@ -1,0 +1,120 @@
+// Guia da campanha: acompanha a área pelo Client.txt (o registro que o jogo grava) e guarda o que já foi feito.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { simples, distancia } = require('./lista.js');
+
+function lerLinha(l) {
+  let m;
+  if ((m = /Generating level (\d+) area "([^"]+)"/.exec(l))) return { area: m[2], nivelArea: +m[1] };
+  if ((m = /\] : (.+?) \(([^)]+)\) (?:is now level|chegou ao n.{1,2}vel) (\d+)/.exec(l))) return { nivel: +m[3], personagem: `${m[1]} (${m[2]})` };
+  return null;
+}
+
+class Registro { // lê só o que foi acrescentado no arquivo desde a última vez
+  constructor(arquivo, aoLer) { this.arquivo = arquivo; this.aoLer = aoLer; this.pos = null; this.resto = ''; }
+  ler() {
+    let tam; try { tam = fs.statSync(this.arquivo).size; } catch { return; }
+    if (this.pos === null) this.pos = Math.max(0, tam - 4 * 1024 * 1024); // começa pelo fim: basta a sessão mais recente
+    if (tam < this.pos) { this.pos = 0; this.resto = ''; }
+    while (this.pos < tam) {
+      const b = Buffer.alloc(Math.min(tam - this.pos, 1024 * 1024)), fd = fs.openSync(this.arquivo, 'r');
+      let n; try { n = fs.readSync(fd, b, 0, b.length, this.pos); } finally { fs.closeSync(fd); }
+      if (!n) break;
+      this.pos += n;
+      const linhas = (this.resto + b.toString('latin1', 0, n)).split('\n');
+      this.resto = linhas.pop();
+      for (const l of linhas) { const e = lerLinha(l); if (e) this.aoLer(e); }
+    }
+  }
+}
+
+function criar({ dados, arquivoProgresso }) {
+  const areas = dados.atos.flatMap((a) => a.areas.map((x) => ({ ...x, ato: a.ato, id: x.ids[0] })));
+  let progresso = {};
+  try { progresso = JSON.parse(fs.readFileSync(arquivoProgresso, 'utf8')); } catch {}
+  const estado = { atual: null, desconhecida: null, nivel: null, personagem: 'default' };
+  const achar = (id) => areas.find((a) => a.ids.includes(id));
+  const feitas = () => (progresso[estado.personagem] ||= {});
+  const salvar = () => { fs.mkdirSync(path.dirname(arquivoProgresso), { recursive: true }); fs.writeFileSync(arquivoProgresso, JSON.stringify(progresso, null, 1)); };
+
+  function marcarAnteriores(a) { // chegou numa área da história: as obrigatórias de antes estão feitas. As com prêmio ficam para você conferir.
+    let mudou = false;
+    for (const x of areas.slice(0, areas.indexOf(a))) if (!x.opcional && !x.cidade && !x.premio && feitas()[x.id] === undefined) { feitas()[x.id] = true; mudou = true; }
+    if (mudou) salvar();
+  }
+  function evento(e) {
+    if (e.nivel) { estado.nivel = e.nivel; estado.personagem = e.personagem; }
+    if (e.area) {
+      const a = achar(e.area);
+      if (a) { estado.atual = a.id; estado.desconhecida = null; if (!a.cidade && !a.opcional) marcarAnteriores(a); } else estado.desconhecida = e.area;
+    }
+  }
+  // texto do painel de missões: descobre a que área cada missão se refere, pelo nome da área ou do chefe
+  function missoes(linhas) {
+    const achadas = [];
+    for (const l of linhas) {
+      const t = simples(l.t), ps = t.split(' ');
+      const contem = (nome) => {
+        const alvo = simples(nome.split(',')[0]).replace(/^the /, ''), n = alvo.split(' ').length;
+        if (alvo.length < 5) return ps.includes(alvo);
+        return ps.some((_, i) => distancia(ps.slice(i, i + n).join(' '), alvo, 2) <= Math.min(2, Math.floor(alvo.length / 7)));
+      };
+      const a = areas.find((x) => !x.cidade && (contem(x.nome) || (x.chefe && contem(x.chefe))));
+      if (a && !achadas.some((x) => x.id === a.id)) achadas.push({ id: a.id, nome: a.nome, texto: l.t.trim() });
+    }
+    const daHistoria = achadas.map((x) => achar(x.id)).filter((a) => !a.opcional && !a.premio).pop();
+    if (daHistoria) marcarAnteriores(daHistoria);
+    return achadas;
+  }
+  // ícones da tela de passivas: marca e desmarca. Uma área com vários ícones (as 3 tatuagens) só fica feita com todos.
+  function passivas(icones, pontos) {
+    const porArea = new Map();
+    for (const i of icones) { if (!porArea.has(i.area)) porArea.set(i.area, []); porArea.get(i.area).push(i); }
+    const r = { feitas: 0, faltam: [], semVer: [] };
+    for (const [id, lista] of porArea) {
+      const a = achar(id), falta = lista.filter((i) => i.tem === false);
+      if (falta.length) { feitas()[id] = false; r.faltam.push({ id, nome: a.nome, ato: a.ato, premio: lista.length > 1 ? falta.map((i) => i.nome).join(', ') : a.premio }); }
+      else if (lista.every((i) => i.tem)) { feitas()[id] = true; r.feitas++; } else r.semVer.push(a.nome);
+    }
+    // os pontos de arma não têm ícone, só a soma: dá certeza apenas quando ela fecha com todas as quests até onde você chegou
+    if (pontos != null) {
+      const longe = Math.max(areas.indexOf(achar(estado.atual)), ...areas.map((a, i) => (feitas()[a.id] && !a.id.startsWith('X_') ? i : -1)));
+      const ate = (limite) => areas.filter((a, i) => i <= limite && /weapon set points/.test(a.premio || '')), noAto = areas.findLastIndex((a) => a.ato === areas[longe]?.ato);
+      // a ordem das áreas dentro de um ato é livre: a soma também pode fechar com o ato inteiro
+      const dePontos = pontos > ate(longe).length * 2 && pontos === ate(noAto).length * 2 ? ate(noAto) : ate(longe);
+      if (pontos > 0 && pontos === dePontos.length * 2) for (const a of dePontos) feitas()[a.id] = true;
+      r.pontos = { tem: pontos, de: dePontos.length * 2 };
+    }
+    r.faltam.sort((x, y) => areas.indexOf(achar(x.id)) - areas.indexOf(achar(y.id)));
+    salvar();
+    return r;
+  }
+  return {
+    evento, missoes, passivas, estado,
+    marcar(id) { feitas()[id] = !feitas()[id]; salvar(); },
+    ver() {
+      const atual = achar(estado.atual), ato = atual ? atual.ato : Math.max(1, ...areas.filter((a) => a.ato && feitas()[a.id]).map((a) => a.ato)), i = areas.indexOf(atual);
+      // porcentagem de cada ato: história e recompensas permanentes; área opcional sem prêmio não conta
+      const atos = dados.atos.map(({ ato: n }) => {
+        const doAto = areas.filter((a) => a.ato === n && !a.cidade), contam = doAto.filter((a) => !a.opcional || a.premio);
+        return {
+          ato: n, pct: Math.floor((contam.filter((a) => feitas()[a.id]).length / contam.length) * 100), faltam: contam.filter((a) => a.premio && !feitas()[a.id]).length,
+          lista: doAto.map((a) => ({ ...a, feita: !!feitas()[a.id], aqui: a === atual })),
+        };
+      });
+      return {
+        nivel: estado.nivel, ato, area: atual || null, desconhecida: estado.desconhecida, proxima: areas.slice(i + 1).find((a) => !a.opcional && !a.cidade) || null,
+        atos,
+        faltando: areas.filter((a) => a.ato < ato && a.premio && !feitas()[a.id]).map((a) => ({ id: a.id, nome: a.nome, ato: a.ato, premio: a.premio })),
+      };
+    },
+  };
+}
+
+function acharRegistro(exeDoJogo) {
+  const lugares = exeDoJogo ? [path.dirname(exeDoJogo)] : [];
+  for (const d of 'CDEFG') lugares.push(`${d}:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2 - poe2_production`, `${d}:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2`, `${d}:\\SteamLibrary\\steamapps\\common\\Path of Exile 2`, `${d}:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2`);
+  return lugares.map((l) => path.join(l, 'logs', 'Client.txt')).find((f) => fs.existsSync(f)) || null;
+}
+module.exports = { criar, Registro, lerLinha, acharRegistro };
