@@ -501,9 +501,10 @@ function verCampanha() {
   const a = c.area, passos = (x) => (x.passos ? el('ol', {}, x.passos.map((p) => el('li', {}, p))) : x.fazer && el('p', {}, x.fazer));
   const nome = (x) => `${x.nome}${x.opcional ? ' (optional)' : ''}`;
   const area = (x) => el('button', { class: `area${x.feita ? ' feita' : ''}${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: x.feita ? 'Click to unmark' : 'Mark as done' }, el('i', {}, x.feita ? '✓' : ''), el('span', {}, nome(x), x.premio && el('em', {}, x.premio)));
+  const jaFeita = (p) => p && el('p', { class: 'jafeita' }, p.tipo === 'arvore' ? 'Quest already finished: its reward is in your passive tree.' : p.tipo === 'area' ? `Quest probably finished: you already reached ${p.nome}.` : 'You unmarked this quest. Click to mark it again.');
   // o que falta: o que fazer, onde fica e o que você ganha
   const tarefa = (x, ato) => el('button', { class: `tarefa${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: 'Mark as done' }, el('i', {}),
-    el('div', {}, el('b', {}, nome(x), ato && el('small', {}, `Act ${x.ato}`)), x.onde && el('p', { class: 'fraco' }, x.onde), passos(x), x.nota && el('p', { class: 'fraco' }, x.nota), x.premio && el('em', {}, x.premio)));
+    el('div', {}, el('b', {}, nome(x), ato && el('small', {}, `Act ${x.ato}`)), jaFeita(x.prova), x.onde && el('p', { class: 'fraco' }, x.onde), passos(x), x.nota && el('p', { class: 'fraco' }, x.nota), x.premio && el('em', {}, x.premio)));
   const out = [el('h2', {}, a ? a.nome : 'Campaign', el('small', {}, a ? `Act ${c.ato} · area level ${a.nivel}${c.nivel ? ` · you are ${c.nivel}` : ''}` : 'Enter an area to follow the guide.'))];
   out.push(botaoLerArvore());
   out.push(el('div', { class: 'atos' }, c.atos.map((x) => el('button', { class: `ato${x.ato === (atoAberto || c.ato) ? ' sim' : ''}`, onclick: () => { atoAberto = x.ato === c.ato ? null : x.ato; desenhar(); }, title: x.faltam ? `${x.faltam} permanent rewards missing` : 'No permanent reward missing' },

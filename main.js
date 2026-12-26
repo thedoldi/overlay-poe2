@@ -533,7 +533,7 @@ function ligarPedidos() {
     const preco = (nome) => tabela.get(mercadoMod.chaveNome(nome))?.div ?? null;
     if (daMesmaClasse()) { // a build importada já traz os bônus de missão: marca os que estão nela. O que não está pode ser só build antiga, então nada é desmarcado.
       const { quests } = JSON.parse(await fs.promises.readFile(path.join(__dirname, 'dados', 'arvore.json'), 'utf8')), tem = new Set(r.bonus);
-      campanha.passivas(quests.map((q) => ({ area: q.area, nome: q.nome, tem: tem.has(q.no) || undefined })), r.pontosDeArma);
+      campanha.passivas(quests.map((q) => ({ area: q.area, nome: q.nome, tem: tem.has(q.no) || undefined })), r.pontosDeArma, true);
       mandar('campanha', campanha.ver());
     }
     const s = saudeMod.analisar(r, { preco, faltando: campanha.ver().faltando });

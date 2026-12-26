@@ -48,3 +48,20 @@ test('campanha: ilhas do Ato 4 não marcam umas às outras, e a próxima nunca �
   for (const a of c.ver().atos[3].lista) if (!a.feita) c.marcar(a.id);
   assert.equal(c.ver().proxima.nome, 'Oriath Harbour');
 });
+
+test('campanha: desmarcar uma quest já feita avisa, e ela continua desmarcada', () => {
+  const arquivoProgresso = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json'), c = criar({ dados, arquivoProgresso });
+  const ver = (id) => { const { feita, prova } = c.ver().atos[3].lista.find((a) => a.id === id); return [feita, prova]; };
+  c.evento({ area: 'G4_11_2' });
+  assert.deepEqual(ver('G4_8a'), [true, null]);
+  c.marcar('G4_8a'); assert.deepEqual(ver('G4_8a'), [false, { tipo: 'area', nome: 'Heart of the Tribe' }]);
+  const licao = [{ area: 'G4_3_1', nome: 'Karui Lesson', tem: true }];
+  assert.deepEqual(ver('G4_3_1'), [false, null]); // chegar mais longe não prova que a recompensa foi pega
+  c.passivas(licao, null, true); assert.deepEqual(ver('G4_3_1'), [true, null]);
+  c.marcar('G4_3_1'); assert.deepEqual(ver('G4_3_1'), [false, { tipo: 'arvore' }]);
+  c.passivas(licao, null, true); assert.equal(ver('G4_3_1')[0], false); // a build não desfaz o seu clique
+  assert.deepEqual(criar({ dados, arquivoProgresso }).ver().atos[3].lista.find((a) => a.id === 'G4_3_1').prova, { tipo: 'arvore' });
+  c.passivas(licao, null); assert.equal(ver('G4_3_1')[0], true); // o botão de conferir marca de novo
+  c.passivas([{ ...licao[0], tem: false }], null); assert.deepEqual(ver('G4_3_1'), [false, null]);
+  c.marcar('X_beast'); c.marcar('X_beast'); assert.deepEqual(ver('X_beast'), [false, { tipo: 'marcada' }]);
+});

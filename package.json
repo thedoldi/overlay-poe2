@@ -1,7 +1,7 @@
 {
   "name": "my-poe2-overlay",
   "productName": "My PoE2 Overlay",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "author": "Thedoldi Master of the Universe",
   "description": "Path of Exile 2 overlay: market prices, build gains calculated by Path of Building in WSL, campaign guide.",
   "electron": "45.8.2",

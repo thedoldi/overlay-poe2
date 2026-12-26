@@ -38,10 +38,23 @@ function criar({ dados, arquivoProgresso }) {
   const feitas = () => (progresso[estado.personagem] ||= {});
   const salvar = () => { fs.mkdirSync(path.dirname(arquivoProgresso), { recursive: true }); fs.writeFileSync(arquivoProgresso, JSON.stringify(progresso, null, 1)); };
 
+  // como sabemos que uma quest foi feita, para avisar quem desmarca: 'arvore' = o bônus dela foi lido no jogo ou na build;
+  // o id de uma área = você já chegou nessa área, que vem depois dela na história
+  const provas = () => (feitas()._provas ||= {}), desmarcadas = new Set();
+  function prova(a) {
+    const p = provas()[a.id];
+    if (feitas()[a.id]) return null;
+    return p === 'arvore' ? { tipo: 'arvore' } : achar(p) ? { tipo: 'area', nome: achar(p).nome } : desmarcadas.has(`${estado.personagem} ${a.id}`) ? { tipo: 'marcada' } : null;
+  }
+  const ficha = (a) => ({ ...a, feita: !!feitas()[a.id], prova: prova(a) });
+
   function marcarAnteriores(a) { // chegou numa área da história: as obrigatórias de antes estão feitas. As com prêmio ficam para você conferir.
     let mudou = false;
     const outraIlha = (x) => a.ilha && x.ilha && x.ilha !== a.ilha; // as ilhas do Ato 4 são feitas em qualquer ordem: estar numa não diz nada das outras
-    for (const x of areas.slice(0, areas.indexOf(a))) if (!outraIlha(x) && !x.opcional && !x.cidade && !x.premio && feitas()[x.id] === undefined) { feitas()[x.id] = true; mudou = true; }
+    for (const x of areas.slice(0, areas.indexOf(a))) if (!outraIlha(x) && !x.opcional && !x.cidade && !x.premio) {
+      if (!provas()[x.id]) { provas()[x.id] = a.id; mudou = true; }
+      if (feitas()[x.id] === undefined) { feitas()[x.id] = true; mudou = true; }
+    }
     if (mudou) salvar();
   }
   function evento(e) {
@@ -69,14 +82,16 @@ function criar({ dados, arquivoProgresso }) {
     return achadas;
   }
   // ícones da tela de passivas: marca e desmarca. Uma área com vários ícones (as 3 tatuagens) só fica feita com todos.
-  function passivas(icones, pontos) {
+  // sozinho = veio da build, sem você pedir: aí não marca de novo o que você desmarcou
+  function passivas(icones, pontos, sozinho = false) {
+    const feito = (id) => { provas()[id] = 'arvore'; if (!sozinho || feitas()[id] !== false) feitas()[id] = true; };
     const porArea = new Map();
     for (const i of icones) { if (!porArea.has(i.area)) porArea.set(i.area, []); porArea.get(i.area).push(i); }
     const r = { feitas: 0, faltam: [], semVer: [] };
     for (const [id, lista] of porArea) {
       const a = achar(id), falta = lista.filter((i) => i.tem === false);
-      if (falta.length) { feitas()[id] = false; r.faltam.push({ id, nome: a.nome, ato: a.ato, premio: lista.length > 1 ? falta.map((i) => i.nome).join(', ') : a.premio }); }
-      else if (lista.every((i) => i.tem)) { feitas()[id] = true; r.feitas++; } else r.semVer.push(a.nome);
+      if (falta.length) { feitas()[id] = false; delete provas()[id]; desmarcadas.delete(`${estado.personagem} ${id}`); r.faltam.push({ id, nome: a.nome, ato: a.ato, premio: lista.length > 1 ? falta.map((i) => i.nome).join(', ') : a.premio }); }
+      else if (lista.every((i) => i.tem)) { feito(id); r.feitas++; } else r.semVer.push(a.nome);
     }
     // os pontos de arma não têm ícone, só a soma: dá certeza apenas quando ela fecha com todas as quests até onde você chegou
     if (pontos != null) {
@@ -84,7 +99,7 @@ function criar({ dados, arquivoProgresso }) {
       const ate = (limite) => areas.filter((a, i) => i <= limite && /weapon set points/.test(a.premio || '')), noAto = areas.findLastIndex((a) => a.ato === areas[longe]?.ato);
       // a ordem das áreas dentro de um ato é livre: a soma também pode fechar com o ato inteiro
       const dePontos = pontos > ate(longe).length * 2 && pontos === ate(noAto).length * 2 ? ate(noAto) : ate(longe);
-      if (pontos > 0 && pontos === dePontos.length * 2) for (const a of dePontos) feitas()[a.id] = true;
+      if (pontos > 0 && pontos === dePontos.length * 2) for (const a of dePontos) feito(a.id);
       r.pontos = { tem: pontos, de: dePontos.length * 2 };
     }
     r.faltam.sort((x, y) => areas.indexOf(achar(x.id)) - areas.indexOf(achar(y.id)));
@@ -92,12 +107,18 @@ function criar({ dados, arquivoProgresso }) {
     return r;
   }
   function proxima(i) { // a próxima da história que ainda não está feita: primeiro no ato em que você está, depois nos seguintes
-    const falta = (a) => !a.opcional && !a.cidade && !feitas()[a.id], ato = areas[i]?.ato, depois = areas.slice(i + 1).filter(falta);
+    const falta = (a) => !a.opcional && !a.cidade && !feitas()[a.id] && !provas()[a.id], ato = areas[i]?.ato, depois = areas.slice(i + 1).filter(falta);
     return depois.find((a) => a.ato === ato) || areas.slice(0, Math.max(0, i)).find((a) => a.ato === ato && falta(a)) || depois[0] || null;
   }
   return {
     evento, missoes, passivas, estado,
-    marcar(id) { feitas()[id] = !feitas()[id]; salvar(); },
+    marcar(id) {
+      if (!achar(id)) return;
+      const chave = `${estado.personagem} ${id}`;
+      feitas()[id] = !feitas()[id];
+      if (feitas()[id]) desmarcadas.delete(chave); else desmarcadas.add(chave);
+      salvar();
+    },
     ver() {
       const atual = achar(estado.atual), ato = atual ? atual.ato : Math.max(1, ...areas.filter((a) => a.ato && feitas()[a.id]).map((a) => a.ato)), i = areas.indexOf(atual);
       // porcentagem de cada ato: história e recompensas permanentes; área opcional sem prêmio não conta
@@ -105,13 +126,13 @@ function criar({ dados, arquivoProgresso }) {
         const doAto = areas.filter((a) => a.ato === n && !a.cidade), contam = doAto.filter((a) => !a.opcional || a.premio);
         return {
           ato: n, pct: Math.floor((contam.filter((a) => feitas()[a.id]).length / contam.length) * 100), faltam: contam.filter((a) => a.premio && !feitas()[a.id]).length,
-          lista: doAto.map((a) => ({ ...a, feita: !!feitas()[a.id], aqui: a === atual })),
+          lista: doAto.map((a) => ({ ...ficha(a), aqui: a === atual })),
         };
       });
       return {
         nivel: estado.nivel, ato, area: atual || null, desconhecida: estado.desconhecida, proxima: proxima(i),
         atos,
-        faltando: areas.filter((a) => a.ato < ato && a.premio && !feitas()[a.id]),
+        faltando: areas.filter((a) => a.ato < ato && a.premio && !feitas()[a.id]).map(ficha),
       };
     },
   };
