@@ -1,10 +1,12 @@
-# Guia: do Path of Building ao overlay
+# Guia do overlay de Path of Exile 2
 
-O overlay mostra o preço dos itens e diz quanto cada um melhora o seu personagem. Preços e guia da campanha funcionam sem instalar mais nada. Para comparar itens com a sua build, ele usa o Path of Building (PoB), que é grátis.
+O overlay mostra o preço dos itens e diz quanto cada um melhora o seu personagem. Cada parte abaixo explica uma tela ou uma tarefa.
 
-Se você só quer preços, pule para a parte 3.
+Preços e guia da campanha funcionam só com o overlay. Para comparar itens com a sua build, ele usa o Path of Building (PoB), que é grátis. Se você só quer preços, comece em [Baixar o overlay](#baixar-o-overlay).
 
-## 1. Instalar o Path of Building
+<!-- grupo: Começar -->
+
+## Instalar o Path of Building
 
 1. Abra a [página oficial de download](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest).
 2. Em **Assets**, baixe o arquivo que termina em **Setup.exe**.
@@ -13,7 +15,7 @@ Se você só quer preços, pule para a parte 3.
 
 > ⚠️ Existe um Path of Building para cada jogo. Confira se o nome tem **PoE2**: o do primeiro Path of Exile não serve.
 
-## 2. Importar o seu personagem
+## Importar o personagem
 
 O Path of Building é todo em inglês; os nomes em negrito são os botões como aparecem nele.
 
@@ -37,7 +39,7 @@ A senha é digitada só no site oficial do jogo, em pathofexile.com. O overlay n
 
 > ⚠️ Não pule o **Save**. O overlay só enxerga a build depois de salva.
 
-## 3. Baixar e abrir o overlay
+## Baixar o overlay
 
 Precisa de Windows 10 (versão 1903 ou mais nova) ou Windows 11, de 64 bits.
 
@@ -49,9 +51,9 @@ Precisa de Windows 10 (versão 1903 ou mais nova) ou Windows 11, de 64 bits.
 
 Aparece uma bolinha na tela com a porcentagem do ato em que você está. Clique para abrir o painel, ou segure e arraste para mudar de lugar. O **–** no alto do painel volta para a bolinha.
 
-## 4. Ligar o overlay à sua build
+## Ligar à sua build
 
-Se você salvou a build na parte 2, o overlay já usa a **última salva** no Path of Building. Só confira:
+Se você salvou a build em [Importar o personagem](#importar-o-personagem), o overlay já usa a **última salva** no Path of Building. Só confira:
 
 1. No painel, clique em **Ajustes** (embaixo, à esquerda).
 2. Em **Build**, deixe **Última salva** ou escolha outra da lista.
@@ -64,7 +66,9 @@ O Path of Building precisa estar instalado, mas não precisa ficar aberto.
 
 **Não quer ligar a sua conta?** Em **Importar uma build**, nos Ajustes, cole um código do Path of Building ou um link do pobb.in, maxroll ou poe.ninja e clique em **Importar e usar**. Essa build passa a valer como sua.
 
-## 5. Usar no jogo
+<!-- grupo: Telas do overlay -->
+
+## Tela inicial e teclas
 
 Tudo o que você usa mais está em **Início**, a um clique. O overlay não envia teclas nem cliques ao jogo: ele só lê a tela ou o item que você copiou.
 
@@ -82,7 +86,7 @@ Tudo o que você usa mais está em **Início**, a um clique. O overlay não envi
 
 Dá para trocar as teclas nos Ajustes, menos o Ctrl+C.
 
-### Ver se um item vale a pena
+## Preço de um item
 
 Passe o mouse no item e aperte Ctrl+C. O painel abre com uma palavra:
 
@@ -96,33 +100,105 @@ Embaixo aparecem o preço, a mudança no dano (DPS) e na vida efetiva (EHP, quan
 ![Aba Item com um item copiado](imagens/item.png)
 *A aba Item depois do Ctrl+C. Item, preço e ganhos são de exemplo.*
 
-### Achar um item melhor para comprar
+## Preços na tela
 
-1. Em **Melhorias > Rápida**, escolha o lugar: arma, elmo, anel…
-2. Escolha o que quer: mais dano, mais vida, mais escudo de energia…
-3. Diga quanto quer pagar e clique em **Achar o melhor**.
-4. Clique em **Comprar** no item escolhido. O site de trade abre no navegador com os filtros prontos.
+Serve para ver de uma vez quanto valem as moedas, runas e outros itens de pilha.
 
-![Busca Rápida na aba Melhorias](imagens/rapida.png)
-*A busca Rápida: lugar, objetivo e preço.*
+1. Abra no jogo o inventário, o Ritual ou a lista da Expedição.
+2. Aperte Ctrl+Shift+E, ou clique em **Preços na tela** no Início.
+3. No inventário e no Ritual, o preço aparece em cima de cada quadrado, em exalted. A letra **d** quer dizer divine.
 
-**Qualquer lugar** procura em todas as peças e leva de 1 a 5 minutos. Para juntar metas, como escudo de energia e resistências, use **Usar a busca Avançada**. Em **Build inteira** você dá um valor total e ele monta o conjunto.
+![Lista de preços do que está na tela](imagens/precos-tela.png)
+*O painel soma o que achou na tela. Preços de exemplo.*
+
+O sinal **~** marca um item com desenho igual ao de uma versão mais cara; o preço mostrado é o da mais barata. Para equipamentos, use o Ctrl+C.
+
+## Busca Rápida
+
+É a pesquisa básica: você diz o lugar, o que quer e quanto paga, e o overlay acha um item melhor que o seu.
+
+1. Abra **Melhorias > Rápida**, ou clique em **Achar item melhor** no Início.
+2. Escolha o **lugar**: arma, elmo, anel…
+3. Em **Eu quero**, escolha um objetivo: mais dano, mais sobrevivência, mais escudo de energia…
+4. Em **Pagar até**, escolha a moeda (Ex, Chaos ou Div) e o valor. Clique no número para digitar.
+5. Clique em **Achar o melhor**.
+
+![Resultado da busca Rápida](imagens/rapida-resultado.png)
+*O melhor item aparece primeiro. Itens, preços e ganhos são de exemplo.*
+
+### Como ler o resultado
+
+- **Número verde grande:** quanto você ganha ao trocar o seu item por este.
+- **Falta:** atributo que você ainda não tem para usar o item.
+- **Você perde:** resistência, velocidade ou espírito que some na troca.
+- **Comprar:** abre o site de trade no navegador, com os filtros daquele item prontos.
+- **Procurar mais:** testa os próximos da lista.
+
+**Qualquer lugar** procura em todas as peças e mostra a melhor de cada uma. Leva de 1 a 5 minutos.
 
 Runas, orbes e gemas brutas não passam pelo site: compre no próprio jogo, no Currency Exchange. O overlay copia o nome para você procurar.
 
-### Saber onde pôr os pontos da árvore
+## Busca Avançada
+
+Use quando o item precisa ter várias coisas ao mesmo tempo, como escudo de energia e resistências.
+
+1. Abra **Melhorias > Avançada** e escolha o lugar.
+2. Em **Totais que eu quero no item**, clique no que ele precisa ter e ajuste o mínimo de cada um. Vale a soma do item inteiro.
+3. Se quiser mods específicos, clique em **Escolher mods**. **Marcar os melhores** já marca os que mais ajudam a sua build.
+4. Com mais de um mod marcado, diga se o item precisa ter todos ou só alguns.
+5. Ajuste o nível, o preço máximo e a moeda, e clique em **Achar itens melhores**.
+
+![Busca Avançada com dois totais marcados](imagens/avancada.png)
+*Um elmo com pelo menos 150 de escudo de energia e 60 de resistência. Valores de exemplo.*
+
+Não achou nada? Baixe um dos mínimos, peça menos mods ou aumente o preço.
+
+## Build inteira
+
+Você diz quanto quer gastar no total, e o overlay escolhe o conjunto de itens que mais ajuda.
+
+1. Abra **Melhorias > Build inteira**.
+2. Escolha o que melhorar: dano, sobrevivência ou os dois.
+3. Em **Orçamento**, use **Um total** ou **Por item**, e ponha o valor.
+4. Desmarque os lugares que você não quer trocar.
+5. Clique em **Procurar para a build inteira**.
+
+![Regras da busca para a build inteira](imagens/build-inteira.png)
+*Aqui o cinto fica de fora. Valores de exemplo.*
+
+No fim, **Comprar** abre um item e **Abrir os links** abre todos. O site de trade limita as buscas; se elas acabarem, o overlay espera e continua sozinho.
+
+## Check-up
+
+**Build > Check-up** lista o que está fraco, do pior para o menor. Clique num problema para ver o detalhe e o conserto mais barato.
+
+![Check-up com quatro problemas](imagens/checkup.png)
+*O botão amarelo já procura o item que conserta. Valores de exemplo.*
+
+Se você mudou algo no Path of Building, clique em **Conferir de novo**.
+
+## Pronto para mapas?
+
+O botão **Pronto para mapas?**, no Início, compara a sua build com cada tier e diz o que melhorar primeiro.
+
+![Comparação da build com cada tier](imagens/mapas.png)
+*Verde está pronto, amarelo está quase e vermelho ainda não. Valores de exemplo.*
+
+É um guia, não uma regra: 75% de resistência é o alvo de costume.
+
+## Pontos da árvore
 
 1. Abra a árvore no jogo (P).
-2. No **Início**, clique em **Onde pôr meus pontos**.
-3. Clique num ponto da lista para ver o caminho marcado em cima da árvore do jogo. Se ele estiver fora da tela, uma seta mostra o lado.
+2. No Início, clique em **Onde pôr meus pontos**. O overlay lê da tela o que você já pegou e quantos pontos estão livres.
+3. Escolha dano, sobrevivência ou os dois.
+4. Clique num ponto da lista para ver o caminho marcado em cima da árvore do jogo. Se ele estiver fora da tela, uma seta mostra o lado.
 
-A marca apaga sozinha quando os pontos acabam ou a árvore fecha.
+![Plano de pontos da árvore](imagens/arvore.png)
+*Os pontos aparecem na ordem que rende mais. Valores de exemplo.*
 
-### Consertar o que está fraco
+Quem pega os pontos é você: o overlay não clica no jogo. A marca apaga sozinha quando os pontos acabam ou a árvore fecha.
 
-**Build > Check-up** lista os problemas, do pior para o menor, com o conserto mais barato de cada um. **Pronto para mapas?**, no Início, compara a sua build com cada tier.
-
-### Seguir a build de outra pessoa
+## Seguir uma build
 
 1. Copie o link: um guia do Mobalytics, um personagem do poe.ninja ou um link ou código do Path of Building.
 2. Em **Build > Seguir**, clique em **Seguir o link que copiei**.
@@ -133,23 +209,40 @@ A marca apaga sozinha quando os pontos acabam ou a árvore fecha.
 
 O guia fica separado: a sua build não muda.
 
-### Não perder recompensas da campanha
+## Campanha
 
 A aba **Campanha** mostra, em cada ato, onde ir, o passo a passo e a recompensa. Com a árvore aberta (P), clique em **Conferir bônus da campanha**: ele marca o que você já pegou e avisa se falta algum ponto de passiva.
 
 ![Aba Campanha com recompensas que faltam](imagens/campanha.png)
 *A aba Campanha. Em vermelho, o que parece ter ficado para trás.*
 
-## 6. Manter tudo atualizado
+<!-- grupo: Mais -->
+
+## Craft de anel
+
+<!-- arquivo: craft-de-aneis.html -->
+
+O passo a passo completo, com o anel desenhado em cada etapa, está na aba **Craft de anel** da versão em HTML (`guia/index.html`). A receita, em resumo:
+
+1. Compre um anel **azul**, item level 82, com 1 prefixo e 1 sufixo que você quer.
+2. Use uma **essência** para virar raro com um mod garantido.
+3. Ponha 20% de qualidade do tipo de mod que você busca, com catalisadores.
+4. Ative o **Omen of Catalysing Exaltation** e use o **Perfect Exalted Orb**. Repita até sobrar um espaço.
+5. Preencha o último espaço com **Desecrate**, que deixa escolher entre 3 opções.
+6. Termine com a qualidade final e o implícito.
+
+Baseado no [vídeo do ChibaTTV](https://www.youtube.com/watch?v=b5S_XVbwIco).
+
+## Manter atualizado
 
 O overlay compara tudo com a build salva. Se ela estiver velha, os ganhos saem errados.
 
 - **Trocou um item:** copie com Ctrl+C e clique em **Estou usando este item**. Vale só no overlay; o arquivo do Path of Building não muda.
-- **Mudou a árvore, as gemas ou vários itens:** no Início, clique em **Atualizar build** e em **Abrir o Path of Building**. Repita “Trazer o personagem”, da parte 2, e salve. O overlay relê sozinho.
+- **Mudou a árvore, as gemas ou vários itens:** no Início, clique em **Atualizar build** e em **Abrir o Path of Building**. Repita a parte “Trazer o personagem” de [Importar o personagem](#importar-o-personagem) e salve. O overlay relê sozinho.
 - **Saiu versão nova do overlay:** ele avisa e só instala se você clicar. Seus ajustes e builds ficam como estão.
 - **Saiu versão nova do Path of Building:** o overlay atualiza sozinho quando ele está fechado. Dá para desligar nos Ajustes.
 
-## 7. Se algo der errado
+## Se algo der errado
 
 | O que acontece | O que fazer |
 | --- | --- |
