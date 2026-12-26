@@ -26,7 +26,7 @@ test('português: moeda e único', () => {
 });
 test('idiomas: guia inteiro traduzido, molde e nomes de itens intactos', () => {
   usarIdioma('pt');
-  for (const a of atos) for (const x of a.areas) for (const s of [x.fazer, x.premio].filter(Boolean)) assert.notEqual(T(s), s, s);
+  for (const a of atos) for (const x of a.areas) for (const s of [x.fazer, x.premio, x.onde, x.nota, ...(x.passos || [])].filter(Boolean)) assert.notEqual(T(s), s, s);
   assert.equal(T('Not enough: Strength (12)'), 'Falta: Strength (12)');
   assert.equal(T('Reward: +10% lightning resistance'), 'Recompensa: +10% de resistência a raio');
   for (const s of ['+95 to maximum Life', 'Divine Orb', '+30 to Spirit', 'Corpse Turn, Ruby Ring']) assert.equal(T(s), s);

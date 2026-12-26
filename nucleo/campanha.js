@@ -40,7 +40,8 @@ function criar({ dados, arquivoProgresso }) {
 
   function marcarAnteriores(a) { // chegou numa área da história: as obrigatórias de antes estão feitas. As com prêmio ficam para você conferir.
     let mudou = false;
-    for (const x of areas.slice(0, areas.indexOf(a))) if (!x.opcional && !x.cidade && !x.premio && feitas()[x.id] === undefined) { feitas()[x.id] = true; mudou = true; }
+    const outraIlha = (x) => a.ilha && x.ilha && x.ilha !== a.ilha; // as ilhas do Ato 4 são feitas em qualquer ordem: estar numa não diz nada das outras
+    for (const x of areas.slice(0, areas.indexOf(a))) if (!outraIlha(x) && !x.opcional && !x.cidade && !x.premio && feitas()[x.id] === undefined) { feitas()[x.id] = true; mudou = true; }
     if (mudou) salvar();
   }
   function evento(e) {
@@ -90,6 +91,10 @@ function criar({ dados, arquivoProgresso }) {
     salvar();
     return r;
   }
+  function proxima(i) { // a próxima da história que ainda não está feita: primeiro no ato em que você está, depois nos seguintes
+    const falta = (a) => !a.opcional && !a.cidade && !feitas()[a.id], ato = areas[i]?.ato, depois = areas.slice(i + 1).filter(falta);
+    return depois.find((a) => a.ato === ato) || areas.slice(0, Math.max(0, i)).find((a) => a.ato === ato && falta(a)) || depois[0] || null;
+  }
   return {
     evento, missoes, passivas, estado,
     marcar(id) { feitas()[id] = !feitas()[id]; salvar(); },
@@ -104,9 +109,9 @@ function criar({ dados, arquivoProgresso }) {
         };
       });
       return {
-        nivel: estado.nivel, ato, area: atual || null, desconhecida: estado.desconhecida, proxima: areas.slice(i + 1).find((a) => !a.opcional && !a.cidade) || null,
+        nivel: estado.nivel, ato, area: atual || null, desconhecida: estado.desconhecida, proxima: proxima(i),
         atos,
-        faltando: areas.filter((a) => a.ato < ato && a.premio && !feitas()[a.id]).map((a) => ({ id: a.id, nome: a.nome, ato: a.ato, premio: a.premio })),
+        faltando: areas.filter((a) => a.ato < ato && a.premio && !feitas()[a.id]),
       };
     },
   };

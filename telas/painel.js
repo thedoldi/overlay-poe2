@@ -494,17 +494,22 @@ function verMelhorias() {
 }
 
 // ---------- aba Campaign ----------
-let atoAberto = null; // ato escolhido nas barras; null = o ato em que você está
+let verFeitas = false, atoAberto = null; // ato escolhido nas barras; null = o ato em que você está
 function verCampanha() {
   const c = est.campanha;
   if (!c) return el('p', { class: 'fraco' }, 'Waiting for the game…');
-  const a = c.area, area = (x) => el('button', { class: `area${x.feita ? ' feita' : ''}${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: 'Mark as done' }, el('i', {}, x.feita ? '✓' : ''), el('span', {}, `${x.nome}${x.opcional ? ' (optional)' : ''}`, x.premio && el('em', {}, x.premio)));
+  const a = c.area, passos = (x) => (x.passos ? el('ol', {}, x.passos.map((p) => el('li', {}, p))) : x.fazer && el('p', {}, x.fazer));
+  const nome = (x) => `${x.nome}${x.opcional ? ' (optional)' : ''}`;
+  const area = (x) => el('button', { class: `area${x.feita ? ' feita' : ''}${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: x.feita ? 'Click to unmark' : 'Mark as done' }, el('i', {}, x.feita ? '✓' : ''), el('span', {}, nome(x), x.premio && el('em', {}, x.premio)));
+  // o que falta: o que fazer, onde fica e o que você ganha
+  const tarefa = (x, ato) => el('button', { class: `tarefa${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: 'Mark as done' }, el('i', {}),
+    el('div', {}, el('b', {}, nome(x), ato && el('small', {}, `Act ${x.ato}`)), x.onde && el('p', { class: 'fraco' }, x.onde), passos(x), x.nota && el('p', { class: 'fraco' }, x.nota), x.premio && el('em', {}, x.premio)));
   const out = [el('h2', {}, a ? a.nome : 'Campaign', el('small', {}, a ? `Act ${c.ato} · area level ${a.nivel}${c.nivel ? ` · you are ${c.nivel}` : ''}` : 'Enter an area to follow the guide.'))];
   out.push(botaoLerArvore());
   out.push(el('div', { class: 'atos' }, c.atos.map((x) => el('button', { class: `ato${x.ato === (atoAberto || c.ato) ? ' sim' : ''}`, onclick: () => { atoAberto = x.ato === c.ato ? null : x.ato; desenhar(); }, title: x.faltam ? `${x.faltam} permanent rewards missing` : 'No permanent reward missing' },
     el('span', {}, `Act ${x.ato}`), el('b', { class: x.pct === 100 ? 'bom' : '' }, `${x.pct}%`), el('progress', { max: 100, value: x.pct })))));
-  if (a?.fazer) out.push(el('p', {}, a.fazer));
-  if (a?.chefe) out.push(el('p', { class: 'fraco' }, `Boss: ${a.chefe}`));
+  if (a) out.push(el('div', { class: 'guia' }, passos(a)));
+  if (a?.chefe && !a.passos) out.push(el('p', { class: 'fraco' }, `Boss: ${a.chefe}`));
   if (a?.premio) out.push(el('p', { class: 'bom' }, `Reward: ${a.premio}`));
   if (c.proxima && a) out.push(el('p', { class: 'fraco' }, `Next: ${c.proxima.nome}`));
   if (est.missoes.length) out.push(el('h3', {}, 'Quests on screen'), est.missoes.map((m) => el('p', {}, m.texto, el('span', { class: 'fraco' }, ` · ${m.nome}`))));
@@ -515,9 +520,12 @@ function verCampanha() {
     if (p.pontos) out.push(el('p', { class: p.pontos.tem >= p.pontos.de ? 'bom' : 'ruim' }, `Weapon set points: ${p.pontos.tem} of ${p.pontos.de} up to here${p.pontos.tem < p.pontos.de ? ' (check the list below)' : ''}`));
     if (p.semVer.length && !p.arrastar) out.push(el('p', { class: 'fraco' }, `Hidden behind the interface: ${p.semVer.join(', ')}. Move the tree and press again.`));
   }
-  if (c.faltando.length) out.push(el('h3', {}, 'Permanent rewards not marked yet'), c.faltando.slice(0, 8).map((f) => el('button', { class: 'area', onclick: () => overlay.acao('marcar', f.id) }, el('i', {}), el('span', {}, `Act ${f.ato}: ${f.nome}`, el('em', {}, f.premio)))));
-  const aberto = c.atos.find((x) => x.ato === atoAberto) || c.atos.find((x) => x.ato === c.ato);
-  out.push(el('h3', {}, `Act ${aberto.ato}: ${aberto.pct}% (click to mark)`), aberto.lista.map(area));
+  const aberto = c.atos.find((x) => x.ato === atoAberto) || c.atos.find((x) => x.ato === c.ato), conta = (x) => !x.opcional || x.premio;
+  const falta = aberto.lista.filter((x) => !x.feita && conta(x)), extras = aberto.lista.filter((x) => !x.feita && !conta(x)), feitas = aberto.lista.filter((x) => x.feita);
+  if (c.faltando.length && !atoAberto) out.push(el('h3', {}, 'Still missing in earlier acts (click to mark as done)'), c.faltando.map((x) => tarefa(x, true)));
+  out.push(falta.length ? el('h3', {}, `Missing in Act ${aberto.ato}: ${falta.length} (click to mark as done)`) : el('p', { class: 'bom' }, `Nothing missing in Act ${aberto.ato}.`), falta.map((x) => tarefa(x)));
+  if (extras.length) out.push(el('h3', {}, 'Optional, no permanent reward'), extras.map((x) => tarefa(x)));
+  if (feitas.length) out.push(el('h3', { class: 'feitas' }, el('span', {}, `Done in Act ${aberto.ato}: ${feitas.length}`), el('button', { onclick: () => { verFeitas = !verFeitas; desenhar(); } }, verFeitas ? 'Hide' : 'Show')), verFeitas && feitas.map(area));
   return out;
 }
 

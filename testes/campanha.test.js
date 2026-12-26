@@ -35,3 +35,16 @@ test('campanha: bônus que já vêm na build marcam a missão, e o que falta nel
   const feita = (id) => c.ver().atos.flatMap((a) => a.lista).find((a) => a.id === id).feita;
   assert.deepEqual(['G1_2', 'G4_4_1', 'G4_4_2'].map(feita), [true, true, false]);
 });
+
+test('campanha: ilhas do Ato 4 não marcam umas às outras, e a próxima nunca é uma já feita', () => {
+  const c = criar({ dados, arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
+  const feita = (id) => c.ver().atos[3].lista.find((a) => a.id === id).feita;
+  c.evento({ area: 'G4_town' }); assert.equal(c.ver().proxima.nome, 'Isle of Kin');
+  c.evento({ area: 'G4_3_2' }); assert.deepEqual(['G4_1_1', 'G4_1_2', 'G4_3_1'].map(feita), [false, false, false]);
+  assert.equal(c.ver().proxima.nome, 'Abandoned Prison');
+  c.evento({ area: 'G4_5_2' }); c.marcar('G4_7'); c.marcar('G4_5_1');
+  c.evento({ area: 'G4_10' }); assert.deepEqual(['G4_1_1', 'G4_1_2', 'G4_3_2', 'G4_8a', 'X_beast'].map(feita), [true, true, true, true, false]); // a Escavação só abre depois das ilhas
+  c.evento({ area: 'G4_town' }); assert.equal(c.ver().proxima.nome, 'Whakapanu Island');
+  for (const a of c.ver().atos[3].lista) if (!a.feita) c.marcar(a.id);
+  assert.equal(c.ver().proxima.nome, 'Oriath Harbour');
+});

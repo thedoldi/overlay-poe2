@@ -59,6 +59,8 @@ O Path of Building (PoE2) precisa estar instalado, mas não precisa estar aberto
 - *Pronto para mapas?* (botão no Início e no Check-up) compara a build com um alvo por tier. É um guia: 75% de resistência, e dano e vida tirados de um guia do tier 15 e ajustados pela força dos monstros. Os números ficam em `nucleo/saude.js` (`MAPAS`).
 - *Atualizar build* (botão no Início e no alto do Check-up) diz de quando é a build e abre o Path of Building para importar o personagem de novo. Ao salvar lá, o overlay relê sozinho.
 
+**Aba Campanha:** cada área que falta mostra onde fica, o passo a passo e a recompensa. Clique para marcar como feito. O que já está feito fica recolhido no fim. As áreas pelas quais você passou são marcadas sozinhas; as que dão recompensa permanente só com o seu clique ou com *Conferir bônus da campanha*. As ilhas do Ato 4 são livres: estar numa não marca as outras.
+
 **Aba Melhorias, Rápida:** escolha o lugar, o que você quer (mais dano, mais escudo de energia, mais vida...) e quanto quer pagar. O nível é o do seu personagem. O overlay faz uma busca para cada mod que mais pesa na sua build, lê os melhores de cada uma e testa todos no Path of Building. Quando o item tira resistência, velocidade ou espírito, ou falta atributo, ele avisa. *Procurar mais* lê os seguintes. As regras ficam em `nucleo/rapida.js`.
 
 *Qualquer lugar* faz isso em todas as peças, uma por uma, e mostra o melhor item de cada uma, ou por que não achou. O limite de preço vale para cada item. Os filtros marcados em *Avançada* não entram. Dá para ver primeiro o maior ganho ou o melhor custo-benefício. No fim vêm as runas para os encaixes vazios: *Comprar* abre a troca de moedas do site de trade.
