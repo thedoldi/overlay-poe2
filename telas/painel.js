@@ -197,15 +197,17 @@ const comValor = (m, v) => m.texto.replace(/ \((Local|Jewel)\)$/, '').replace('#
 const prioridade = () => (mel.prioridades[mel.lugar] ||= { exigir: 0, mods: [] });
 function guardarPrioridade() { const p = prioridade(); if (p.exigir >= p.mods.length) p.exigir = 0; overlay.prioridade(mel.lugar, p); desenhar(); }
 async function pedirMods(lugar) { // quanto cada mod vale naquele lugar: pedido uma vez e guardado até reler a build
-  if (!lugar || mel.mods[lugar]) return;
-  mel.mods[lugar] = {};
-  const r = await overlay.modsDoLugar(lugar);
+  if (!lugar || mel.mods[lugar]) return mel.mods[lugar]?.espera; // já pedido: quem chamou espera a mesma resposta
+  const espera = overlay.modsDoLugar(lugar);
+  mel.mods[lugar] = { espera };
+  const r = await espera;
   if (r.erro) { mel.mods[lugar] = { erro: r.erro }; } else mel.mods[lugar] = { lista: r.mods.filter((m) => m.min >= 0), usados: r.usados, unico: r.unico, totais: r.totais || [] };
   desenhar();
 }
 // totais do item inteiro (escudo, vida, resistências...): um mínimo que todo item achado tem de cumprir, e por qual deles ordenar
 const TOTAL = { es: 'Total Energy Shield', ar: 'Total Armour', ev: 'Total Evasion', dps: 'Total DPS', pdps: 'Physical DPS', edps: 'Elemental DPS', vida: 'Total life', resistencias: 'Total elemental resistance', atributos: 'Total attributes', mana: 'Total mana', fogo: 'Fire resistance', frio: 'Cold resistance', raio: 'Lightning resistance', caos: 'Chaos resistance', forca: 'Strength', destreza: 'Dexterity', inteligencia: 'Intelligence' };
 const PRIMEIROS = { es: 100, ar: 100, ev: 100, dps: 100, vida: 60, resistencias: 40, atributos: 20 }; // os que aparecem logo, e o mínimo para começar quando o seu item não tem nada
+const minimoDe = (t) => ({ chave: t.chave, min: t.meu > 0 ? t.meu : PRIMEIROS[t.chave] || 20 });
 function verTotais() {
   const totais = mel.mods[mel.lugar]?.totais || [], p = prioridade();
   if (!totais.length) return null;
@@ -217,7 +219,7 @@ function verTotais() {
   return el('div', { class: 'totais' }, el('div', { class: 'titulo' }, el('b', {}, 'Totals I want on the item')),
     marcados.map((m) => el('div', { class: 'filtro' }, el('button', { onclick: () => tirar(m), title: 'Remove' }, '×'), el('span', { class: 'ouro' }, TOTAL[m.chave], el('small', { class: 'fraco' }, `yours: ${n(totais.find((t) => t.chave === m.chave).meu)}`)),
       numero(`total${m.chave}`, { ler: () => m.min, mudar: (v) => { m.min = v; }, guardar: guardarPrioridade, min: 1, texto: (v) => `≥ ${n(v)}` }))),
-    el('div', { class: 'chips' }, vistos.map((t) => el('button', { onclick: () => { p.minimos.push({ chave: t.chave, min: t.meu > 0 ? t.meu : PRIMEIROS[t.chave] || 20 }); guardarPrioridade(); } }, '+ ', TOTAL[t.chave])), livres.some((t) => !logo(t)) && el('button', { class: 'ligacao', onclick: () => { mel.maisTotais = !mel.maisTotais; desenhar(); } }, mel.maisTotais ? 'Fewer' : 'More totals…')),
+    el('div', { class: 'chips' }, vistos.map((t) => el('button', { onclick: () => { p.minimos.push(minimoDe(t)); guardarPrioridade(); } }, '+ ', TOTAL[t.chave])), livres.some((t) => !logo(t)) && el('button', { class: 'ligacao', onclick: () => { mel.maisTotais = !mel.maisTotais; desenhar(); } }, mel.maisTotais ? 'Fewer' : 'More totals…')),
     marcados.length > 0 && el('div', { class: 'regra' }, el('span', {}, 'Show first'), el('div', { class: 'chips' }, el('button', { class: marcados.some((m) => m.chave === p.ordenar) ? '' : 'sim', onclick: ordenar('') }, 'Best for my build'), marcados.map((m) => el('button', { class: p.ordenar === m.chave ? 'sim' : '', onclick: ordenar(m.chave) }, [T('Highest: '), T(TOTAL[m.chave])].join(''))))),
     marcados.some((m) => ['es', 'ar', 'ev', 'dps', 'pdps'].includes(m.chave)) && el('p', { class: 'fraco' }, 'Counted like the trade site does: as if the item had 20% quality.'));
 }
@@ -256,7 +258,7 @@ async function consertar({ lugar, mod, falta }) {
   buscarNoLugar();
 }
 const consertando = () => (mel.conserto?.lugar === mel.lugar ? mel.conserto : null);
-function buscarNoLugar() { mel.escolhendo = false; const c = consertando(); rodarMelhorias(() => overlay.melhorias(mel.lugar, c ? { ...mel.regras, objetivo: 'vida', ordem: 'barato', conserto: { exigir: 0, mods: c.mods } } : mel.regras)); }
+function buscarNoLugar() { mel.escolhendo = false; mel.combinando = null; const c = consertando(); rodarMelhorias(() => overlay.melhorias(mel.lugar, c ? { ...mel.regras, objetivo: 'vida', ordem: 'barato', conserto: { exigir: 0, mods: c.mods } } : mel.regras)); }
 function verPrioridades() {
   if (consertando()) return [el('div', { class: 'titulo' }, el('b', {}, 'Fixing a problem'), el('button', { onclick: () => { mel.conserto = null; mel.r = null; desenhar(); } }, 'Back to my mods')), consertando().mods.map((m) => el('div', {}, comValor(m, `≥ ${n(m.min, 0)}`))), el('div', { class: 'fraco' }, 'Cheapest first, ranked by survival.')];
   const p = prioridade(), inteiro = (m) => Number.isInteger(m.de) && Number.isInteger(m.ate);
@@ -384,6 +386,24 @@ async function rodarRapida(f) {
   if (r.erro) mel.erro = r.erro; else mel.rapida = r;
   desenhar();
 }
+// a Rápida trata um objetivo só; quem quer juntar vários continua na Avançada, com o lugar, o objetivo e o preço já escolhidos
+const TOTAL_DO_OBJETIVO = { es: 'es', ar: 'ar', ev: 'ev', vidaMax: 'vida', resistencias: 'resistencias' };
+async function combinar(lugar, objetivo) {
+  const chave = TOTAL_DO_OBJETIVO[objetivo];
+  Object.assign(mel, { conserto: null, verRegrasLugar: true, combinando: lugar, erro: null });
+  mel.regras.objetivo = chave ? 'vida' : objetivo;
+  irPara('melhorias', 'lugar'); escolherLugar(lugar);
+  if (!chave) return;
+  await pedirMods(lugar);
+  const t = mel.mods[lugar]?.totais?.find((x) => x.chave === chave), p = (mel.prioridades[lugar] ||= { exigir: 0, mods: [] });
+  if (!t || mel.lugar !== lugar) return;
+  p.minimos ||= [];
+  if (!p.minimos.some((m) => m.chave === chave)) p.minimos.push(minimoDe(t));
+  p.ordenar ||= chave;
+  guardarPrioridade();
+}
+const verCombinar = (l, quero) => el('p', { class: 'fraco' }, l.objetivos.lista.includes('resistencias') ? 'Want to combine things, such as Energy Shield and resistances?' : 'Want to combine things, such as damage and cast speed?', ' ',
+  el('button', { class: 'ligacao', disabled: mel.ocupado ? '' : undefined, onclick: () => combinar(l.lugar, quero) }, 'Use the Advanced search'));
 function verRapida(g, opcao) {
   const l = mel.equipados.lugares.find((x) => x.lugar === mel.qual), r = g.rapida ||= { lugar: '', objetivos: {} };
   if (!l && mel.qual !== QUALQUER) { mel.qual = mel.equipados.lugares.some((x) => x.lugar === r.lugar) ? r.lugar : (mel.equipados.lugares.find((x) => /^Weapon/.test(x.lugar)) || mel.equipados.lugares[0])?.lugar || QUALQUER; return verRapida(g, opcao); }
@@ -397,7 +417,8 @@ function verRapida(g, opcao) {
       el('p', { class: 'fraco' }, l ? [T('You wear: '), l.nome].join('') : 'Finds the best item for each slot. The price limit is for each item.'),
       el('div', { class: 'regra' }, el('span', {}, 'I want'), el('div', { class: 'chips' }, lista.map((o) => chip(o === quero, QUERO[o], () => { if (l) r.objetivos[l.lugar] = o; else g.objetivo = o; })))),
       el('div', { class: 'regra' }, el('span', {}, 'Pay up to'), dinheiro('rapido', g.moeda, () => g.precos[g.moeda], (v) => { g.precos[g.moeda] = v; }, !!l), el('div', { class: 'chips' }, opcao('moeda', 'exalted', 'Ex'), opcao('moeda', 'chaos', 'Chaos'), opcao('moeda', 'divine', 'Div'))),
-      el('div', { class: 'linha-botoes' }, el('button', { class: 'forte', disabled: mel.ocupado ? '' : undefined, onclick: buscar }, mel.ocupado ? 'Searching…' : l ? 'Find the best' : 'Find the best buys'), !l && p && el('button', { onclick: () => overlay.pararBuild() }, 'Stop'), el('span', { class: 'fraco' }, `Up to level ${mel.equipados.nivel}, yours.`))),
+      el('div', { class: 'linha-botoes' }, el('button', { class: 'forte', disabled: mel.ocupado ? '' : undefined, onclick: buscar }, mel.ocupado ? 'Searching…' : l ? 'Find the best' : 'Find the best buys'), !l && p && el('button', { onclick: () => overlay.pararBuild() }, 'Stop'), el('span', { class: 'fraco' }, `Up to level ${mel.equipados.nivel}, yours.`)),
+      l && verCombinar(l, quero)),
     p?.rapida ? el('p', { class: 'ouro' }, p.espera ? `Waiting for the trade site limit (${p.espera}s)…` : p.lidos ? `Testing on your build: ${p.lidos} items read…` : 'Searching the trade site…') : verPasso(),
     mel.erro && el('p', { class: 'ruim' }, mel.erro),
     l ? res && !p && verAchados(res) : verTodos(g),
@@ -463,6 +484,7 @@ function verMelhorias() {
   const out = prontos ? [verIdade(), verLugares(), el('div', { class: 'linha-botoes' }, el('button', { onclick: () => { mel.verRegrasLugar = true; desenhar(); } }, 'Change the rules')), consertando() && el('p', { class: 'ouro' }, consertando().mods.map((m) => comValor(m, `≥ ${n(m.min, 0)}`)).join(', '))] : [
     verIdade(), verLugares(),
     usado ? el('p', {}, 'Better than ', el('b', {}, usado.nome)) : el('p', { class: 'fraco' }, 'No equipped item found in this build.'),
+    usado && mel.combinando === mel.lugar && el('p', { class: 'ouro' }, 'Click everything the item must have, set the lowest value of each one, then click Find better items.'),
     usado && el('div', { class: 'lugar prioridade' }, verPrioridades()),
     el('div', { class: 'regra' }, el('span', {}, 'Improve'), el('div', { class: 'chips' }, opcao('objetivo', 'dano', 'Damage'), opcao('objetivo', 'vida', 'Survival'), opcao('objetivo', 'ambos', 'Both'))),
     nivelMaximo(g, nivel),
