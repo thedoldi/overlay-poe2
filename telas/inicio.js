@@ -3,7 +3,7 @@
 'use strict';
 const acao = (titulo, texto, onclick, classe = '') => el('button', { class: `acao ${classe}`, onclick }, el('b', {}, titulo), el('small', {}, texto));
 // dois botões diferentes para a mesma tela do jogo: um marca os bônus da campanha, o outro diz onde pôr os pontos
-const botaoLerArvore = () => acao('Check my campaign bonuses', `Open the tree in the game (P), then click here. It marks the quest rewards you already have. Hotkey: ${tecla('missoes')}`, () => overlay.acao('lerArvore'), 'principal');
+const botaoLerArvore = () => acao('Check my campaign bonuses', `Open the tree in the game (P), then click here. It marks the quest rewards you already have and counts your points. Hotkey: ${tecla('missoes')}`, () => overlay.acao('lerArvore'), 'principal');
 const botaoPontos = () => acao('Where to put my points', 'Open the tree in the game (P), then click here. It reads your points and shows the best ones to take.', () => { irPara('build', 'arvore'); overlay.acao('lerPontos'); }, 'principal');
 function verInicio() {
   const c = est.campanha, q = bld.saude?.problemas.length, faltam = c?.faltando.length;

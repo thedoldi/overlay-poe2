@@ -106,9 +106,9 @@ async function lerPassivas(foto, dados, pausa) {
   return { icones, arrastar: lados.length ? lados : ['closer'] };
 }
 // "Weapon Set: 2 (12)": o número entre parênteses é quantos pontos você já ganhou
-function lerPontos(linhas) {
-  for (const l of linhas) { const m = /[(\[{]\s*(\d{1,2})\s*[)\]}]/.exec(l.t); if (m && +m[1] <= 30) return +m[1]; }
-  return null;
+function lerPontos(linhas) { // os dois conjuntos de armas mostram o mesmo total; se os números lidos não batem, um deles foi lido errado
+  const lidos = new Set(linhas.map((l) => +(/[(\[{]\s*(\d{1,2})\s*[)\]}]/.exec(l.t)?.[1] ?? NaN)).filter((n) => n <= 30));
+  return lidos.size === 1 ? [...lidos][0] : null;
 }
 
 // ---------- o que está pego na árvore ----------

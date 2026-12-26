@@ -494,6 +494,14 @@ function verMelhorias() {
 }
 
 // ---------- aba Campaign ----------
+// quantos pontos de passiva você tem, contando os livres, e quantos deveria ter até aqui
+function contaDePontos(p) {
+  const conta = p.doNivel ? `${p.doNivel} from levels and ${p.tem} from quests` : `${p.tem} from quests`;
+  if (!p.faltam) return el('p', { class: 'bom' }, `Passive points: you have all ${p.doNivel + p.tem} up to here (${conta}).`);
+  if (p.velha) return el('p', { class: 'aviso' }, 'You marked quests that give points after the last tree reading. Read the tree again to check them.');
+  return el('div', { class: 'faltou quadro' }, el('b', {}, `${p.faltam} passive points missing`), el('p', {}, `You should have ${p.doNivel + p.deve} and you have ${p.doNivel + p.tem} (${conta}).`),
+    el('p', {}, p.onde.length * 2 <= p.faltam ? 'They come from:' : 'They come from some of these:', ` ${p.onde.map((o) => `${o.nome} (${T(`Act ${o.ato}`)})`).join(', ')}.`));
+}
 let verFeitas = false, atoAberto = null; // ato escolhido nas barras; null = o ato em que você está
 function verCampanha() {
   const c = est.campanha;
@@ -501,9 +509,9 @@ function verCampanha() {
   const a = c.area, passos = (x) => (x.passos ? el('ol', {}, x.passos.map((p) => el('li', {}, p))) : x.fazer && el('p', {}, x.fazer));
   const nome = (x) => `${x.nome}${x.opcional ? ' (optional)' : ''}`;
   const area = (x) => el('button', { class: `area${x.feita ? ' feita' : ''}${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: x.feita ? 'Click to unmark' : 'Mark as done' }, el('i', {}, x.feita ? '✓' : ''), el('span', {}, nome(x), x.premio && el('em', {}, x.premio)));
-  const jaFeita = (p) => p && el('p', { class: 'jafeita' }, p.tipo === 'arvore' ? 'Quest already finished: its reward is in your passive tree.' : p.tipo === 'area' ? `Quest probably finished: you already reached ${p.nome}.` : 'You unmarked this quest. Click to mark it again.');
+  const jaFeita = (p) => p && el('p', { class: ['contra', 'negada'].includes(p.tipo) ? 'faltou' : 'jafeita' }, p.tipo === 'negada' ? 'Not finished: the tree shows that you did not get this reward.' : p.tipo === 'contra' ? 'The last tree reading did not show this reward. If you just got it, read the tree again.' : p.tipo === 'arvore' ? 'Quest already finished: its reward is in your passive tree.' : p.tipo === 'area' ? `Quest probably finished: you already reached ${p.nome}.` : 'You unmarked this quest. Click to mark it again.');
   // o que falta: o que fazer, onde fica e o que você ganha
-  const tarefa = (x, ato) => el('button', { class: `tarefa${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: 'Mark as done' }, el('i', {}),
+  const tarefa = (x, ato) => el('button', { class: `tarefa${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: x.feita ? 'Click to unmark' : 'Mark as done' }, el('i', {}, x.feita ? '✓' : ''),
     el('div', {}, el('b', {}, nome(x), ato && el('small', {}, `Act ${x.ato}`)), jaFeita(x.prova), x.onde && el('p', { class: 'fraco' }, x.onde), passos(x), x.nota && el('p', { class: 'fraco' }, x.nota), x.premio && el('em', {}, x.premio)));
   const out = [el('h2', {}, a ? a.nome : 'Campaign', el('small', {}, a ? `Act ${c.ato} · area level ${a.nivel}${c.nivel ? ` · you are ${c.nivel}` : ''}` : 'Enter an area to follow the guide.'))];
   out.push(botaoLerArvore());
@@ -518,11 +526,14 @@ function verCampanha() {
     const p = est.passivas;
     if (p.arrastar) out.push(el('p', { class: 'aviso' }, 'The tree is open, but the circle in the middle, with the campaign icons, is off the screen.', ' ', p.arrastar));
     else out.push(el('h3', {}, `Passive tree: ${p.feitas} permanent bonuses done`));
-    if (p.pontos) out.push(el('p', { class: p.pontos.tem >= p.pontos.de ? 'bom' : 'ruim' }, `Weapon set points: ${p.pontos.tem} of ${p.pontos.de} up to here${p.pontos.tem < p.pontos.de ? ' (check the list below)' : ''}`));
+    if (p.livres > 0) out.push(el('p', { class: 'aviso' }, `${p.livres} points not spent yet. See “Where to put my points” on Home.`));
     if (p.semVer.length && !p.arrastar) out.push(el('p', { class: 'fraco' }, `Hidden behind the interface: ${p.semVer.join(', ')}. Move the tree and press again.`));
   }
   const aberto = c.atos.find((x) => x.ato === atoAberto) || c.atos.find((x) => x.ato === c.ato), conta = (x) => !x.opcional || x.premio;
-  const falta = aberto.lista.filter((x) => !x.feita && conta(x)), extras = aberto.lista.filter((x) => !x.feita && !conta(x)), feitas = aberto.lista.filter((x) => x.feita);
+  if (c.pontos) out.push(contaDePontos(c.pontos));
+  const duvida = c.atos.flatMap((x) => x.lista).filter((x) => x.feita && x.prova);
+  if (duvida.length) out.push(el('h3', {}, 'Marked, but not seen in the tree'), duvida.map((x) => tarefa(x, true)));
+  const falta = aberto.lista.filter((x) => !x.feita && conta(x)), extras = aberto.lista.filter((x) => !x.feita && !conta(x)), feitas = aberto.lista.filter((x) => x.feita && !x.prova);
   if (c.faltando.length && !atoAberto) out.push(el('h3', {}, 'Still missing in earlier acts (click to mark as done)'), c.faltando.map((x) => tarefa(x, true)));
   out.push(falta.length ? el('h3', {}, `Missing in Act ${aberto.ato}: ${falta.length} (click to mark as done)`) : el('p', { class: 'bom' }, `Nothing missing in Act ${aberto.ato}.`), falta.map((x) => tarefa(x)));
   if (extras.length) out.push(el('h3', {}, 'Optional, no permanent reward'), extras.map((x) => tarefa(x)));

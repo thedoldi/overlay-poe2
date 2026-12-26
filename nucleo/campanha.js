@@ -38,13 +38,27 @@ function criar({ dados, arquivoProgresso }) {
   const feitas = () => (progresso[estado.personagem] ||= {});
   const salvar = () => { fs.mkdirSync(path.dirname(arquivoProgresso), { recursive: true }); fs.writeFileSync(arquivoProgresso, JSON.stringify(progresso, null, 1)); };
 
-  // como sabemos que uma quest foi feita, para avisar quem desmarca: 'arvore' = o bônus dela foi lido no jogo ou na build;
-  // o id de uma área = você já chegou nessa área, que vem depois dela na história
+  // o que se sabe de cada quest além da sua marca. 'arvore' = a recompensa foi lida no jogo ou na build; o id de uma área = você já
+  // chegou nessa área, que vem depois dela na história; 'falta' = a árvore do jogo mostrou que não foi pega; 'negada' = mostrou isso e a
+  // quest estava marcada
   const provas = () => (feitas()._provas ||= {}), desmarcadas = new Set();
+  const provada = (id) => provas()[id] === 'arvore' || !!achar(provas()[id]);
   function prova(a) {
-    const p = provas()[a.id];
-    if (feitas()[a.id]) return null;
-    return p === 'arvore' ? { tipo: 'arvore' } : achar(p) ? { tipo: 'area', nome: achar(p).nome } : desmarcadas.has(`${estado.personagem} ${a.id}`) ? { tipo: 'marcada' } : null;
+    const p = provas()[a.id], l = feitas()._pontos;
+    if (feitas()[a.id]) return p === 'falta' || p === 'negada' || (dePontos(a) && l && !l.marcadas.includes(a.id) && l.tem < marcadasDePontos().length * 2) ? { tipo: 'contra' } : null;
+    if (p === 'arvore' || p === 'negada') return { tipo: p };
+    return achar(p) ? { tipo: 'area', nome: achar(p).nome } : desmarcadas.has(`${estado.personagem} ${a.id}`) ? { tipo: 'marcada' } : null;
+  }
+  // Pontos: cada nível dá 1 e cada quest de pontos dá 2. O jogo mostra o total das quests entre parênteses, ao lado de Weapon Set, então
+  // o total que você tem é (nível - 1) + esse número, usados ou não. O que você deveria ter: as quests de todos os atos de antes e as
+  // que você marcou no ato em que está.
+  const dePontos = (a) => /weapon set points/.test(a.premio || ''), marcadasDePontos = () => areas.filter((a) => dePontos(a) && feitas()[a.id]);
+  function contarPontos(ato) {
+    const l = feitas()._pontos;
+    if (!l) return null;
+    const contam = areas.filter((a) => dePontos(a) && (a.ato < ato || feitas()[a.id])), deve = Math.max(l.tem, contam.length * 2), faltam = deve - l.tem, doNivel = estado.nivel ? estado.nivel - 1 : 0;
+    const semMarca = contam.filter((a) => !feitas()[a.id]), suspeitas = semMarca.length * 2 >= faltam ? semMarca : contam;
+    return { tem: l.tem, deve, faltam, doNivel, lidoEm: l.em, velha: faltam > 0 && marcadasDePontos().some((a) => !l.marcadas.includes(a.id)), onde: faltam ? suspeitas.map((a) => ({ nome: a.nome, ato: a.ato })) : [] };
   }
   const ficha = (a) => ({ ...a, feita: !!feitas()[a.id], prova: prova(a) });
 
@@ -90,24 +104,25 @@ function criar({ dados, arquivoProgresso }) {
     const r = { feitas: 0, faltam: [], semVer: [] };
     for (const [id, lista] of porArea) {
       const a = achar(id), falta = lista.filter((i) => i.tem === false);
-      if (falta.length) { feitas()[id] = false; delete provas()[id]; desmarcadas.delete(`${estado.personagem} ${id}`); r.faltam.push({ id, nome: a.nome, ato: a.ato, premio: lista.length > 1 ? falta.map((i) => i.nome).join(', ') : a.premio }); }
+      if (falta.length) { provas()[id] = feitas()[id] || provas()[id] === 'negada' ? 'negada' : 'falta'; feitas()[id] = false; desmarcadas.delete(`${estado.personagem} ${id}`); r.faltam.push({ id, nome: a.nome, ato: a.ato, premio: lista.length > 1 ? falta.map((i) => i.nome).join(', ') : a.premio }); }
       else if (lista.every((i) => i.tem)) { feito(id); r.feitas++; } else r.semVer.push(a.nome);
     }
     // os pontos de arma não têm ícone, só a soma: dá certeza apenas quando ela fecha com todas as quests até onde você chegou
     if (pontos != null) {
       const longe = Math.max(areas.indexOf(achar(estado.atual)), ...areas.map((a, i) => (feitas()[a.id] && !a.id.startsWith('X_') ? i : -1)));
-      const ate = (limite) => areas.filter((a, i) => i <= limite && /weapon set points/.test(a.premio || '')), noAto = areas.findLastIndex((a) => a.ato === areas[longe]?.ato);
+      const ate = (limite) => areas.filter((a, i) => i <= limite && dePontos(a)), noAto = areas.findLastIndex((a) => a.ato === areas[longe]?.ato);
       // a ordem das áreas dentro de um ato é livre: a soma também pode fechar com o ato inteiro
-      const dePontos = pontos > ate(longe).length * 2 && pontos === ate(noAto).length * 2 ? ate(noAto) : ate(longe);
-      if (pontos > 0 && pontos === dePontos.length * 2) for (const a of dePontos) feito(a.id);
-      r.pontos = { tem: pontos, de: dePontos.length * 2 };
+      const daSoma = pontos > ate(longe).length * 2 && pontos === ate(noAto).length * 2 ? ate(noAto) : ate(longe);
+      if (pontos > 0 && pontos === daSoma.length * 2) for (const a of daSoma) feito(a.id);
+      if (!sozinho) feitas()._pontos = { tem: pontos, em: Date.now(), marcadas: marcadasDePontos().map((a) => a.id) };
+      r.pontos = { tem: pontos, de: daSoma.length * 2 };
     }
     r.faltam.sort((x, y) => areas.indexOf(achar(x.id)) - areas.indexOf(achar(y.id)));
     salvar();
     return r;
   }
   function proxima(i) { // a próxima da história que ainda não está feita: primeiro no ato em que você está, depois nos seguintes
-    const falta = (a) => !a.opcional && !a.cidade && !feitas()[a.id] && !provas()[a.id], ato = areas[i]?.ato, depois = areas.slice(i + 1).filter(falta);
+    const falta = (a) => !a.opcional && !a.cidade && !feitas()[a.id] && !provada(a.id), ato = areas[i]?.ato, depois = areas.slice(i + 1).filter(falta);
     return depois.find((a) => a.ato === ato) || areas.slice(0, Math.max(0, i)).find((a) => a.ato === ato && falta(a)) || depois[0] || null;
   }
   return {
@@ -131,7 +146,7 @@ function criar({ dados, arquivoProgresso }) {
       });
       return {
         nivel: estado.nivel, ato, area: atual || null, desconhecida: estado.desconhecida, proxima: proxima(i),
-        atos,
+        atos, pontos: contarPontos(ato),
         faltando: areas.filter((a) => a.ato < ato && a.premio && !feitas()[a.id]).map(ficha),
       };
     },

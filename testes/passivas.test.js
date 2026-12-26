@@ -40,6 +40,7 @@ test('passivas: ícone que falta sai como não feito, e outra tela não vira ár
 });
 test('campanha: ícones e pontos de arma marcam as quests', () => {
   assert.equal(lerPontos([{ t: 'Weapon Set: 2 (12)' }]), 12);
+  assert.equal(lerPontos([{ t: 'SKILL POINTS: 11' }, { t: '6 (16)' }, { t: 'Weapon Set: 16 (16)' }]), 16); assert.equal(lerPontos([{ t: '6 (10)' }, { t: '16 (16)' }]), null);
   const c = campanha.criar({ dados: require('../dados/campanha.json'), arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
   c.evento({ area: 'G4_1_1' });
   const r = c.passivas(arvore.quests.map((q) => ({ ...q, tem: FEITAS.includes(q.nome) && !q.area.startsWith('G4') && q.area !== 'G3_7' ? true : q.area === 'G5_8_2' ? null : false })), 12);

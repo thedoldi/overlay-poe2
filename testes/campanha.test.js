@@ -62,6 +62,38 @@ test('campanha: desmarcar uma quest já feita avisa, e ela continua desmarcada',
   c.passivas(licao, null, true); assert.equal(ver('G4_3_1')[0], false); // a build não desfaz o seu clique
   assert.deepEqual(criar({ dados, arquivoProgresso }).ver().atos[3].lista.find((a) => a.id === 'G4_3_1').prova, { tipo: 'arvore' });
   c.passivas(licao, null); assert.equal(ver('G4_3_1')[0], true); // o botão de conferir marca de novo
-  c.passivas([{ ...licao[0], tem: false }], null); assert.deepEqual(ver('G4_3_1'), [false, null]);
+  c.passivas([{ ...licao[0], tem: false }], null); assert.deepEqual(ver('G4_3_1'), [false, { tipo: 'negada' }]);
   c.marcar('X_beast'); c.marcar('X_beast'); assert.deepEqual(ver('X_beast'), [false, { tipo: 'marcada' }]);
+});
+
+test('campanha: marcada sem estar na árvore, e pontos que faltam', () => {
+  const c = criar({ dados, arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
+  const prova = (id) => c.ver().atos.flatMap((a) => a.lista).find((a) => a.id === id).prova, icone = (area, tem) => [{ area, nome: area, tem }];
+  c.evento({ nivel: 54, personagem: 'Zed (Stormweaver)' }); c.evento({ area: 'G4_town' });
+  assert.equal(c.ver().pontos, null);
+  c.marcar('G1_2'); c.passivas([...icone('G1_2', false), ...icone('G1_12', false), ...icone('G3_7', null)], 16);
+  assert.deepEqual([prova('G1_2'), prova('G1_12'), prova('G3_7')], [{ tipo: 'negada' }, null, null]); // só fica vermelha a que estava marcada; a que não deu para ver, não
+  c.marcar('G1_12'); assert.deepEqual(prova('G1_12'), { tipo: 'contra' });
+  c.passivas(icone('G1_12', true), 16); assert.equal(prova('G1_12'), null);
+  // os números das telas do jogo: nível 54, 58 pontos usados e 11 livres = 69
+  let p = c.ver().pontos; assert.deepEqual([p.doNivel + p.tem, p.deve, p.faltam, p.velha], [69, 16, 0, false]);
+  c.passivas([], 14); p = c.ver().pontos; assert.deepEqual([p.doNivel + p.tem, p.doNivel + p.deve, p.faltam, p.velha], [67, 69, 2, false]); assert.equal(p.onde.length, 8);
+  c.passivas([], 14); for (const id of ['G4_4_3', 'G4_2_2']) if (c.ver().atos[3].lista.find((a) => a.id === id).feita) c.marcar(id);
+  p = c.ver().pontos; assert.equal(p.faltam, 0); // no ato em que você está, só conta o que você marcou
+  c.marcar('G4_4_3'); c.marcar('G4_2_2');
+  c.passivas([], 10); const n = c.ver().pontos; assert.equal(n.faltam, 6);
+});
+test('campanha: diz de quais quests podem ser os pontos que faltam', () => {
+  const c = criar({ dados, arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
+  c.evento({ area: 'G4_town' });
+  for (const id of ['G1_11', 'G1_13_1', 'G2_4_1', 'G3_3', 'G3_16']) c.marcar(id);
+  c.passivas([], 10); assert.deepEqual([c.ver().pontos.faltam, c.ver().pontos.onde], [2, [{ nome: 'Deshar', ato: 2 }]]); // a única sem marca
+  c.passivas([], 8); assert.equal(c.ver().pontos.onde.length, 6); // faltam mais do que as sem marca: pode ser qualquer uma
+});
+test('campanha: quest de pontos marcada depois da leitura pede outra leitura, sem dizer que falta', () => {
+  const c = criar({ dados, arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
+  c.evento({ area: 'G4_town' }); c.passivas([], 12); assert.equal(c.ver().pontos.faltam, 0);
+  c.marcar('G4_4_3');
+  assert.deepEqual([c.ver().pontos.velha, c.ver().atos[3].lista.find((a) => a.id === 'G4_4_3').prova], [true, { tipo: 'contra' }]);
+  c.passivas([], 14); assert.deepEqual([c.ver().pontos.faltam, c.ver().atos[3].lista.find((a) => a.id === 'G4_4_3').prova], [0, null]);
 });

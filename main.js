@@ -194,9 +194,9 @@ async function lerBonusDaArvore(foto) {
   aviso('Reading the passive tree…');
   const lida = await lerPassivas(foto, await dadosDaArvore(), () => new Promise(setImmediate));
   if (!lida) return false;
-  const canto = await win.pedir('ler', { x: Math.round(foto.w * 0.86), y: Math.round(foto.h * 0.045), w: Math.floor(foto.w * 0.14), h: Math.round(foto.h * 0.08), escala: 3 }).catch(() => ({ linhas: [] }));
+  const canto = await win.pedir('ler', { x: Math.round(foto.w * 0.84), y: 0, w: Math.floor(foto.w * 0.16), h: Math.round(foto.h * 0.13), escala: 3 }).catch(() => ({ linhas: [] }));
   const r = campanha.passivas(lida.icones, lerPontos(canto.linhas)), arrastar = lida.arrastar && ARRASTE[lida.arrastar.join(' ')];
-  mandar('passivas', { ...r, arrastar }); mandar('campanha', campanha.ver());
+  mandar('passivas', { ...r, arrastar, livres: lerLivres(canto.linhas).livres }); mandar('campanha', campanha.ver());
   aviso(arrastar || `Passive tree read: ${r.feitas} permanent bonuses found.`);
   return true;
 }
