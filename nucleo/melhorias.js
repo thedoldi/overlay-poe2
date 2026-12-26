@@ -82,6 +82,14 @@ function modsDoItem(i) {
   const e = i.explicitMods || [];
   return e.some((m) => typeof m === 'object') ? e : [...(i.fracturedMods || []), ...e, ...(i.desecratedMods || []), ...(i.craftedMods || [])];
 }
+// o que o anúncio tem, para preencher os filtros do site. O número é o do site, que conta 20% de qualidade; sem ele, o escrito no item
+const TIPOS_DE_MOD = ['fractured', 'desecrated', 'crafted'];
+function filtrosDoItem(i) {
+  const escrito = (nome) => parseFloat(String((i.properties || []).find((p) => limpar(p.name) === nome)?.values?.[0]?.[0] ?? '').replace(/,/g, '')) || 0, x = i.extended || {};
+  const soltos = (i.explicitMods || []).some((m) => typeof m === 'object') ? i.explicitMods.map((m) => ({ texto: limpar(m.description ?? m), tipo: TIPOS_DE_MOD.find((t) => m.flags?.[t]) || 'explicit', id: /^stat\.(\w+\.stat_[\w|]+)$/.exec(m.hash || '')?.[1] }))
+    : [['fracturedMods', 'fractured'], ['explicitMods', 'explicit'], ['desecratedMods', 'desecrated'], ['craftedMods', 'crafted']].flatMap(([k, tipo]) => (i[k] || []).map((m) => ({ texto: limpar(m), tipo })));
+  return { mods: soltos.flatMap((m) => m.texto.split('\n').map((texto) => ({ ...m, texto }))), corrompido: !!i.corrupted, raridade: i.rarity || 'Rare', ficha: { ar: x.ar || escrito('Armour'), ev: x.ev || escrito('Evasion Rating'), es: x.es || escrito('Energy Shield'), pdps: x.pdps || 0, edps: x.edps || 0 } };
+}
 // item do site de trade -> texto que o Path of Building entende
 function textoDoItem(i) {
   const props = Object.fromEntries((i.properties || []).map((p) => [limpar(p.name), p.values?.[0]?.[0]]));
@@ -109,9 +117,9 @@ const semNumero = (s) => s.replace(/ \((Local|Jewel)\)$/, '').replace(/[+-]?(#|\
 const GANHO_QUE_VALE = 2; // em %: compras menores que isso não entram em "melhor gasto"
 const mesmoMod = (texto, linha) => linha.split('\n').some((l) => semNumero(l) === semNumero(texto));
 
-function resumoDoItem(a, prioridades = []) {
+function resumoDoItem(a, prioridades = [], onde = null) { // onde: { categoria, nivel, exaltados } da busca que achou o item
   const mods = modsDoItem(a.item).map((m) => limpar(m.description ?? m));
-  return { id: a.item.id, base: a.item.baseType || a.item.typeLine, ilvl: a.item.ilvl, nome: limpar([a.item.name, a.item.typeLine].filter(Boolean).join(', ')), preco: a.preco, div: a.div, vendedor: a.vendedor, mods, prioridades: mods.filter((m) => prioridades.some((p) => mesmoMod(p.texto, m))) };
+  return { id: a.item.id, base: a.item.baseType || a.item.typeLine, ilvl: a.item.ilvl, nome: limpar([a.item.name, a.item.typeLine].filter(Boolean).join(', ')), preco: a.preco, div: a.div, vendedor: a.vendedor, mods, filtros: { ...filtrosDoItem(a.item), ...onde }, prioridades: mods.filter((m) => prioridades.some((p) => mesmoMod(p.texto, m))) };
 }
 
 function criar({ mercado, calculo, destaque, log = () => {} }) {
@@ -145,7 +153,7 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
     // esta vai inteira no endereço, e o Windows corta endereços com mais de uns 2 mil caracteres
     let linkPesos = null;
     for (let n = 25; n >= 5; n -= 2) { const p = montarBuscaComPesos(pesos, r, n); linkPesos = p && await mercado.linkDaBusca(p); if (!linkPesos || linkPesos.length < 2000) break; }
-    atual = { em: Date.now(), lugar, regras: r, ...achado, lidos: 0, itens: [], sairam: 0, prioridades, minimos: totais.pedidos(pesos, r), primeiro: totais.ordenarPor(totais.pedidos(pesos, r), r), ignoradas: (r.prioridade?.mods || []).filter((p) => !prioridades.some((x) => x.id === p.id)).map((p) => p.texto), mods: pesos.mods.filter((m) => nota(m, r.objetivo) > 0).sort((a, b) => nota(b, r.objetivo) - nota(a, r.objetivo)).slice(0, 5).map((m) => ({ texto: m.texto, valor: m.valor, ganho: nota(m, r.objetivo) })), linkPesos };
+    atual = { em: Date.now(), lugar, regras: r, onde: { categoria: pesos.categoria, nivel: r.nivel, exaltados }, ...achado, lidos: 0, itens: [], sairam: 0, prioridades, minimos: totais.pedidos(pesos, r), primeiro: totais.ordenarPor(totais.pedidos(pesos, r), r), ignoradas: (r.prioridade?.mods || []).filter((p) => !prioridades.some((x) => x.id === p.id)).map((p) => p.texto), mods: pesos.mods.filter((m) => nota(m, r.objetivo) > 0).sort((a, b) => nota(b, r.objetivo) - nota(a, r.objetivo)).slice(0, 5).map((m) => ({ texto: m.texto, valor: m.valor, ganho: nota(m, r.objetivo) })), linkPesos };
     guardadas.set(chave, atual);
     if (guardadas.size > 20) guardadas.delete(guardadas.keys().next().value);
     return atual;
@@ -164,7 +172,7 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
           const { dps: d, ehp: e } = ganhos(l), c = (await calculo.comparar(texto, { lugar: b.lugar, levarRunas: true })).lugares[0];
           let comRunas = c && !c.erro ? { ...ganhos(c), encaixes: c.encaixesNovos } : null;
           if (comRunas && Math.abs(comRunas.dps - d) < 0.5 && Math.abs(comRunas.ehp - e) < 0.5) comRunas = null;
-          b.itens.push({ ...resumoDoItem(a, b.prioridades), totais: totais.doItem(a.item, b.minimos, ficha), dps: d, ehp: e, ganho: nota({ dps: d, ehp: e }, b.regras.objetivo), comRunas, faltam: l.faltam });
+          b.itens.push({ ...resumoDoItem(a, b.prioridades, b.onde), totais: totais.doItem(a.item, b.minimos, ficha), dps: d, ehp: e, ganho: nota({ dps: d, ehp: e }, b.regras.objetivo), comRunas, faltam: l.faltam });
         } catch (erro) { b.sairam++; log(`melhorias: ${erro.message}`); }
       }
     }
@@ -204,7 +212,7 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
         const texto = textoDoItem(a.item), { lugares: [l], ficha } = await calculo.comparar(texto, { lugar: b.lugar });
         if (!l || l.erro) { b.sairam++; continue; }
         const v = ganhoDe(l), t = rapida.TOTAIS[b.objetivo], muda = t && rapida.quantoMuda(b.objetivo, l.mudancas);
-        b.itens.push({ ...resumoDoItem(a), texto, ...v, muda, ganho: muda ? muda.dif : nota(v, b.objetivo), totais: t ? totais.doItem(a.item, [{ chave: t.total }], ficha) : [], perdas: rapida.perdas(l.mudancas), faltam: l.faltam, corrompido: !!a.item.corrupted });
+        b.itens.push({ ...resumoDoItem(a, [], b.onde), texto, ...v, muda, ganho: muda ? muda.dif : nota(v, b.objetivo), totais: t ? totais.doItem(a.item, [{ chave: t.total }], ficha) : [], perdas: rapida.perdas(l.mudancas), faltam: l.faltam, corrompido: !!a.item.corrupted });
       } catch (e) { b.sairam++; log(`rapida: ${e.message}`); }
     }
     b.itens.sort((x, y) => y.ganho - x.ganho || y.dps + y.ehp - x.dps - x.ehp);
@@ -231,7 +239,7 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
     const pronta = guardadas.get(chaveDe('rapida')) || (rodada && guardadas.get(chave)); // a busca de um lugar só leu mais: serve para as duas
     if (pronta && Date.now() - pronta.em < GUARDAR) { if (rodada) return pronta; atual = pronta; return verRapida(pronta); }
     const esperar = rodada?.esperar || ((f) => f()), igual = rodada?.porCategoria.get(usado.categoria); // os dois anéis fazem a mesma busca
-    const filtros = () => filtrosDasRegras(usado.categoria, { exaltados, nivel }), fontes = [], b = { em: Date.now(), rapida: true, lugar, objetivo, nivel, fontes, vistos: new Set(), itens: [], lidos: 0, sairam: 0 };
+    const filtros = () => filtrosDasRegras(usado.categoria, { exaltados, nivel }), fontes = [], b = { em: Date.now(), rapida: true, onde: { categoria: usado.categoria, nivel, exaltados }, lugar, objetivo, nivel, fontes, vistos: new Set(), itens: [], lidos: 0, sairam: 0 };
     const achar = async (f) => { try { fontes.push({ ...await esperar(f), lidos: 0 }); } catch (e) { if (e.parou || !e.calma || !fontes.length) throw e; } }; // sem espaço no limite do site, segue com as buscas já feitas
     andou({ lidos: 0 });
     if (igual) fontes.push(...igual.fontes.map((f) => ({ ...f })));
@@ -293,7 +301,13 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
     const i = atual?.itens.find((x) => x.id === id) || construida?.find((x) => x.id === id);
     if (!i) throw new Error('Search first.');
     if (!i.link) {
-      const a = await mercado.procurar(buscaDoAnuncio(i), aviso);
+      // com os filtros preenchidos, para você mudar no site. O item tem de estar entre os primeiros; se não estiver, entra também o vendedor
+      let a = null; const cheia = await mercado.buscaCheia(i).catch(() => null);
+      if (cheia) {
+        a = await mercado.procurar(cheia, aviso);
+        if (!a.ids.slice(0, LOTE).includes(id)) { cheia.query.filters.trade_filters = { filters: { ...cheia.query.filters.trade_filters?.filters, account: { input: i.vendedor } } }; a = a.total ? await mercado.procurar(cheia, aviso) : null; }
+      }
+      if (!a?.ids.includes(id)) a = await mercado.procurar(buscaDoAnuncio(i), aviso); // um mod que o site escreve de outro jeito
       if (!a.ids.includes(id)) throw new Error('This item is no longer for sale at that price. Try the next one.');
       i.link = a.link;
     }
@@ -343,7 +357,7 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
           if (c.erro) return;
           const { dps, ehp } = destaque(c), v = { dps: dps?.pct || 0, ehp: ehp?.pct || 0 }, { a, texto } = meus[k];
           candidatos[lugar].push({ i: itens.length, id: a.item.id, div: a.div, ganho: nota(v, objetivo) });
-          itens.push({ lugar, texto, ...resumoDoItem(a, prioridades), sozinho: v });
+          itens.push({ lugar, texto, ...resumoDoItem(a, prioridades, { categoria: pesos.categoria, nivel: r.nivel, exaltados: r.exaltados }), sozinho: v });
         });
         linha.motivo = candidatos[lugar].some((c) => c.ganho > 0.05) ? 'conjunto' : anuncios.length ? 'pior' : 'vazio';
       } catch (e) {

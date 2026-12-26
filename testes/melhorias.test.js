@@ -138,3 +138,27 @@ test('todos os lugares: uma linha para cada um, com o melhor item ou o motivo, s
   assert.deepEqual(r.linhas.map((l) => [l.lugar, l.maior?.dps || null, l.valor?.dps || null, l.motivo || null]), [['Amulet', 40, 14, null], ['Belt', null, null, 'pior'], ['Body Armour', null, null, 'nada'], ['Boots', null, null, 'vazio'], ['Ring 1', 20, null, null], ['Ring 2', 12, null, null], ['Gloves', null, null, 'pausa']]);
   assert.deepEqual(pedidas.map((p) => p.join()), ['accessory.amulet,53,20', 'accessory.belt,53,20', 'armour.boots,53,20', 'accessory.ring,53,20']); // os dois anéis: uma busca só
 });
+
+test('comprar: a busca já abre com os filtros do item, e ele continua nela', async () => {
+  const luva = { id: 'a', rarity: 'Rare', name: 'Demon Knuckle', typeLine: 'Embroidered Gloves', ilvl: 60, extended: { es: 109 }, properties: [{ name: '[EnergyShield|Energy Shield]', values: [['91', 1]] }], explicitMods: [{ description: '+52 to maximum [EnergyShield|Energy Shield]', hash: 'stat.explicit.stat_1' }, { description: '+15% to [Resistances|Fire Resistance]', hash: 'stat.explicit.stat_2' }, { description: '14% increased [Critical|Critical Hit] Chance', hash: 'stat.explicit.stat_3' }] };
+  const stats = { result: [{ id: 'explicit', entries: [{ id: 'explicit.stat_2', text: '#% to Fire Resistance' }, { id: 'explicit.stat_3', text: '#% increased Critical Hit Chance' }, { id: 'explicit.stat_4', text: '#% increased Critical Hit Chance' }] }] };
+  const m0 = require('../nucleo/mercado.js').criar({ pasta: require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'mpo-')), versao: '0', config: () => ({ busca: {} }), fetch: async (u) => ({ ok: true, status: 200, headers: new Map(), json: async () => (/stats/.test(u) ? stats : { result: [] }) }) });
+  const calculo = { pesos: async () => ({ categoria: 'armour.gloves', nivel: 57, mods: [{ id: 'explicit.stat_2', texto: '#% to Fire Resistance', valor: 10, min: 5, max: 30, dps: 0, ehp: 5 }] }), comparar: async () => ({ lugares: [{ mudancas: [{ chave: 'TotalEHP', pct: 20 }] }] }) };
+  const abrir = async (responde) => {
+    const pedidas = [];
+    const mercado = { moedas: async () => {}, exaltados: () => 10, linkDaBusca: async () => 'x', buscasRestantes: () => ({}), buscaCheia: m0.buscaCheia, lerItens: async () => [{ item: luva, preco: '2 exalted', vendedor: 'v#1' }], procurar: async (b) => { pedidas.push(JSON.parse(JSON.stringify(b))); return { id: 'q', link: `l${pedidas.length}`, ...responde(pedidas.length) }; } };
+    const m = mel.criar({ mercado, calculo, destaque: (l) => ({ ehp: l.mudancas[0] }) });
+    await m.procurar('Gloves', { objetivo: 'vida', preco: 10, moeda: 'exalted' }); const antes = pedidas.length;
+    return { link: await m.linkDoItem('a'), novas: pedidas.slice(antes) };
+  };
+  const uma = await abrir(() => ({ total: 30, ids: ['a'] })), q = uma.novas[0].query;
+  assert.equal(uma.novas.length, 1);
+  assert.deepEqual(q.stats, [{ type: 'and', filters: [{ id: 'explicit.stat_2', disabled: false, value: { min: 15 } }, { id: 'explicit.stat_3', disabled: false, value: { min: 14 } }] }]);
+  assert.deepEqual([q.type, q.filters.type_filters.filters.category.option, q.filters.equipment_filters.filters.es.min, q.filters.req_filters.filters.lvl.max, q.filters.trade_filters.filters.price.max], [undefined, 'armour.gloves', 109, 57, 10]);
+  // fora dos dez primeiros, o vendedor entra no filtro; se nem assim, a busca de antes
+  let feitas = 0; const longe = Array.from({ length: 10 }, (_, i) => `x${i}`);
+  const duas = await abrir((n) => { if (n > 1) feitas++; return { total: 50, ids: n > 1 && feitas === 1 ? [...longe, 'a'] : ['a'] }; });
+  assert.ok(duas.novas.at(-1).query.filters.trade_filters.filters.account.input === 'v#1' && duas.novas.at(-1).query.stats[0].filters.length === 2);
+  let vazia = 0; const nada = await abrir((n) => (n > 1 && ++vazia === 1 ? { total: 0, ids: [] } : { total: 30, ids: ['a'] }));
+  assert.equal(nada.novas.at(-1).query.type, 'Embroidered Gloves');
+});

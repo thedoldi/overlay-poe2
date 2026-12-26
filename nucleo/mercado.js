@@ -209,6 +209,18 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     return { query, sort: { price: 'asc' } };
   }
 
+  // a busca de um item sugerido, com tudo o que ele tem já preenchido no site: categoria, defesa ou DPS, cada mod, nível e preço máximo
+  async function buscaCheia({ base, nome, filtros: f }) {
+    const p = await preparar({ nome, base, categoria: f.categoria, raridade: f.raridade, corrompido: f.corrompido, mods: f.mods.map((m) => lerMod(m.texto, m.tipo)) }, f.ficha);
+    if (!p.filtros.length) return null;
+    for (const x of p.filtros) { const id = x.tipo === 'mod' && f.mods.find((m) => m.texto === x.texto)?.id; if (id) x.ids = [id]; } // o anúncio diz o código certo de cada mod
+    if (f.categoria) p.base = null; // qualquer base do mesmo tipo: tirando um filtro, aparecem outros itens
+    const b = montarBusca(p, ajustesCom(p, 1)), g = b.query.filters;
+    g.type_filters = { filters: { ...g.type_filters?.filters, rarity: { option: 'nonunique' } } };
+    if (f.nivel > 0) g.req_filters = { filters: { lvl: { max: f.nivel } } };
+    if (f.exaltados > 0) g.trade_filters = { filters: { price: { max: Math.max(1, Math.round(f.exaltados)) } } };
+    return b;
+  }
   async function chamarTrade(qual, url, opcoes, aviso) {
     const r = await limites[qual].usar(() => fetch(url, { ...opcoes, headers: { 'User-Agent': UA, Accept: 'application/json', 'Content-Type': 'application/json' } }), aviso);
     const corpo = await r.json().catch(() => ({}));
@@ -294,7 +306,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   async function tabelaDe(tipo) { return ((await moedas()).categorias[tipo] || []).slice(0, 40).map((e) => ({ nome: e.nome, preco: texto(e.div), variacao: e.variacao })); }
 
   return {
-    precificar, refazer, procurar, lerItens, linkDaBusca, buscasRestantes: () => limites.busca.sobra(), ligas, liga, texto, moedas, precoDoNome, tipicoDoUnico, nomesConhecidos, tabelaDe, icones: () => doDisco('static'), esquecer: () => memoria.clear(),
+    precificar, refazer, procurar, lerItens, linkDaBusca, buscaCheia, buscasRestantes: () => limites.busca.sobra(), ligas, liga, texto, moedas, precoDoNome, tipicoDoUnico, nomesConhecidos, tabelaDe, icones: () => doDisco('static'), esquecer: () => memoria.clear(),
     exaltados: (valor, moeda = 'divine') => (moeda === 'exalted' ? valor : (valor / (moeda === 'divine' ? 1 : taxas[moeda] || Infinity)) * (taxas.exalted || 0)), CATEGORIAS: MOEDAS, _testes: { preparar, montarBusca, ajustesCom },
   };
 }
