@@ -15,7 +15,8 @@ const mercadoMod = require('./nucleo/mercado.js');
 const melhoriasMod = require('./nucleo/melhorias.js');
 const { objetivosDe } = require('./nucleo/rapida.js');
 const totais = require('./nucleo/totais.js');
-const { importar } = require('./nucleo/importar.js');
+const { importar, buscarXml, nomeDaBuild } = require('./nucleo/importar.js');
+const guiaMod = require('./nucleo/guia.js');
 const calculoMod = require('./nucleo/calculo.js');
 const saudeMod = require('./nucleo/saude.js');
 const campanhaMod = require('./nucleo/campanha.js');
@@ -226,6 +227,96 @@ async function lerPontosDaArvore(foto) {
   log(`arvore: ${JSON.stringify({ s: +e.s.toFixed(3), vistos: lido.vistos, por: lido.por?.length, tirar: lido.tirar?.length, guia: lido.guia?.length, outra: lido.outra, livres: naTela.livres, armas: naTela.armas })}`);
   aviso(lido.outra ? 'This tree is not the one in your saved build. Update the build first.' : naTela.livres != null ? `Tree read. Free points: ${naTela.livres}.` : 'Tree read. Choose how many points you want to spend.');
   mandar('arvoreLida', {});
+}
+// ---------- seguir uma build ----------
+// O guia fica em guia.json, separado da sua build. Mobalytics e poe.ninja só mostram a build num navegador de verdade: a página abre numa
+// janela à vista, sem login, e o overlay lê os dados que ela já recebeu. Se o site pedir uma verificação, quem responde é você.
+const ARQUIVO_DO_GUIA = path.join(DADOS, 'guia.json');
+let seguido; // { guia, etapa: número ou null = a sugerida }
+function guiaSeguido() {
+  if (seguido === undefined) { try { seguido = JSON.parse(fs.readFileSync(ARQUIVO_DO_GUIA, 'utf8')); if (!seguido.guia.etapas.length) seguido = null; } catch { seguido = null; } }
+  return seguido;
+}
+function seguir(novo) {
+  seguido = novo;
+  if (novo) { fs.mkdirSync(DADOS, { recursive: true }); fs.writeFileSync(ARQUIVO_DO_GUIA, JSON.stringify(novo)); } else fs.rmSync(ARQUIVO_DO_GUIA, { force: true });
+}
+const paginasDeGuia = new Set(); // as únicas janelas que podem navegar, e só dentro do próprio site
+let janelaDoGuia = null;
+async function lerPagina({ tipo, url }) {
+  if (janelaDoGuia && !janelaDoGuia.isDestroyed()) janelaDoGuia.destroy();
+  const t = screen.getPrimaryDisplay().workArea, j = janelaDoGuia = new BrowserWindow({ width: Math.min(900, t.width), height: Math.min(700, t.height), show: false, title: NOME, icon: ICONE, autoHideMenuBar: true, webPreferences: { partition: 'persist:guias', sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  paginasDeGuia.add(j.webContents.id);
+  j.webContents.setAudioMuted(true);
+  j.webContents.session.setPermissionRequestHandler((_w, _p, responder) => responder(false));
+  j.showInactive(); // não tira o jogo da frente
+  try {
+    j.loadURL(url).catch((e) => log(`guia: ${e.message}`)); // um anúncio que falha não impede a leitura
+    const comeco = Date.now(); let avisou = false;
+    while (Date.now() - comeco < 180000) {
+      await dormir(700);
+      if (j.isDestroyed()) throw new Error('You closed the page before I could read it.');
+      const r = await Promise.race([j.webContents.executeJavaScript(guiaMod.NA_PAGINA[tipo]).catch(() => null), dormir(5000)]);
+      if (typeof r === 'string' && r.length < 30e6) return r;
+      if (!avisou && Date.now() - comeco > 12000) { avisou = true; if (!j.isDestroyed()) j.show(); aviso('The page is still loading. If it asks for a check, answer it in that window.'); }
+    }
+    throw new Error('I could not read this page. Copy the Path of Building code of the build instead.');
+  } finally { if (!j.isDestroyed()) j.destroy(); if (janelaDoGuia === j) janelaDoGuia = null; }
+}
+async function abrirGuia(texto) { // um link ou um código do Path of Building
+  const link = guiaMod.tipoDoLink(texto);
+  if (link?.erro) throw new Error(link.erro);
+  if (link) aviso('Opening the page to read the build…');
+  const lido = link && await lerPagina(link);
+  if (link?.tipo === 'mobalytics') return guiaMod.doMobalytics(JSON.parse(lido), link.url);
+  const xml = await buscarXml(lido || texto, { fetch: (u) => net.fetch(u, { headers: { 'User-Agent': `MyPoE2Overlay/${app.getVersion()}` } }) }), { classe, ascendencia, etapas } = guiaMod.doPob(xml);
+  const personagem = link && decodeURIComponent(new URL(link.url).pathname.split('/').filter(Boolean).at(-1));
+  return { nome: personagem || nomeDaBuild(xml), link: link?.url || (/^https:\/\//.test(texto.trim()) ? texto.trim().slice(0, 300) : ''), classe, ascendencia, etapas };
+}
+async function verGuiaSeguido() {
+  const s = guiaSeguido();
+  if (!s) return { nada: true };
+  const { guia } = s; let minha = null, nos = null, pegos = new Map(), falha = null, outraClasse = false, nivel = 0, classe = '';
+  try {
+    const b = cfg().pob.ligado && await calculo.garantirBuild();
+    if (b) {
+      const meu = guiaMod.doPob(await fs.promises.readFile(b.arquivo, 'utf8')), lista = calculo.trocasDe(b);
+      minha = meu.atual; nivel = b.resumo.nivel; classe = meu.classe;
+      for (const { lugar, texto } of lista) { const i = itemMod.ler(texto); if (i) minha.itens[lugar] = { nome: i.nome, base: i.base, unico: i.raridade === 'Unique', mods: i.mods.filter((m) => !['implicit', 'enchant', 'rune'].includes(m.tipo)).map((m) => m.texto) }; }
+      outraClasse = !!guia.classe && !!classe && guia.classe !== classe;
+      const r = await calculo.nosDoGuia([...new Set(guia.etapas.flatMap((e) => [...e.nos, ...e.armas.flat()]))]), t = telaDaBuild();
+      nos = new Map(r.nos.map((n) => [n.id, n]));
+      if (outraClasse) minha = null; // o seu personagem não serve de começo
+      else {
+        for (const n of r.nos) if (n.a != null) pegos.set(n.id, n.a);
+        for (const id of t?.por || []) pegos.set(id, 0);
+        for (const id of t?.tirar || []) pegos.delete(id);
+      }
+    } else falha = cfg().pob.ligado ? 'No build to compare with. Save your character in Path of Building first.' : 'Turn on Path of Building in Settings to compare with your character.';
+  } catch (e) { log(`guia: ${e.message}`); falha = e.message; }
+  const daArvore = (id) => { const n = nos?.get(id); return nos ? !!n && !n.inicial && !n.asc : true; }, livres = telaDaBuild()?.livres;
+  const pontos = [...pegos].filter(([id, m]) => m === 0 && daArvore(id)).length + (livres || 0), contar = (e) => e.nos.filter(daArvore).length;
+  const sugerida = guiaMod.sugerir(guia.etapas, { pontos, nivel, contar }), qual = guia.etapas[s.etapa] ? s.etapa : sugerida;
+  return {
+    nome: guia.nome, link: guia.link, classe: guia.classe, deAscendencia: guia.ascendencia, minhaClasse: classe, outraClasse, nivel, falha, comparado: !!minha, livres, daTela: !!telaDaBuild(),
+    etapas: guia.etapas.map((e) => ({ titulo: e.titulo, pontos: contar(e) })), sugerida, qual, ...guiaMod.comparar(guia.etapas[qual], minha, { nos, pegos }), nosProntos: !!nos,
+  };
+}
+// quanto custa um item como o do guia; o preço de um raro vem de uma busca com mods parecidos
+const CATEGORIA_DO_LUGAR = { Helmet: 'armour.helmet', 'Body Armour': 'armour.chest', Gloves: 'armour.gloves', Boots: 'armour.boots', Amulet: 'accessory.amulet', Ring: 'accessory.ring', Belt: 'accessory.belt', 'Weapon 1': 'weapon' };
+async function precoDoGuia(qual, lugar) {
+  const g = guiaSeguido()?.guia.etapas[qual]?.itens[lugar];
+  if (!g) throw new Error('This item is not in the guide anymore.');
+  const item = itemMod.ler(`Item Class: Any\nRarity: ${g.unico ? 'Unique' : 'Rare'}\n${g.nome}\n${g.base || g.nome}\n--------\nItem Level: 80\n--------\n${g.mods.join('\n')}`);
+  item.categoria = CATEGORIA_DO_LUGAR[lugar.replace(/^(Ring|Weapon 1).*/, '$1')] || null; item.equipamento = true;
+  if (g.unico) {
+    const p = await mercado.tipicoDoUnico(g.nome), base = g.base || p?.base;
+    const link = await mercado.linkDaBusca({ query: { status: { option: 'securable' }, name: g.nome, ...(base && { type: base }), stats: [{ type: 'and', filters: [] }] }, sort: { price: 'asc' } });
+    return { preco: p?.preco || null, link };
+  }
+  const ficha = cfg().pob.ligado ? (await calculo.comparar(item.texto).catch(() => null))?.ficha : null;
+  const r = await mercado.precificar(item, { ficha: ficha && Object.fromEntries(['pdps', 'edps', 'ar', 'ev', 'es'].filter((k) => ficha[k] > 0).map((k) => [k, ficha[k]])), aviso: (s) => aviso(`Waiting ${s}s for the trade site limit…`) });
+  return { preco: r.preco, link: r.link, total: r.total, folgada: !!r.folgada, incerto: !!r.incerto };
 }
 // ---------- marca e seta em cima da árvore ----------
 // Marca os pontos escolhidos onde eles estão; o que está fora da tela ganha uma seta. A marca acompanha a árvore, tira o que já foi pego
@@ -561,10 +652,24 @@ function ligarPedidos() {
   }));
   ipcMain.handle('mostrarNaArvore', (_e, nome, passos, alvo) => {
     clipboard.writeText(String(nome).slice(0, 80)); // para colar na busca da árvore do jogo
-    const limpos = passos.slice(0, 40).map((c) => c.slice(0, 12).map((p) => ({ x: +p.x || 0, y: +p.y || 0, grande: !!p.grande }))).filter((c) => c.length);
+    const limpos = passos.slice(0, 40).map((c) => c.slice(-40).map((p) => ({ x: +p.x || 0, y: +p.y || 0, grande: !!p.grande }))).filter((c) => c.length);
     if (limpos.length) return comFoto((foto) => marcarNaArvore(foto, String(nome), limpos, Number.isInteger(alvo) && limpos[alvo] ? alvo : null));
   });
   ipcMain.handle('pedacoDaArvore', (_e, id, caminho) => comErro(() => calculo.pedacoDaArvore(+id, Array.isArray(caminho) ? caminho.map(Number) : undefined)));
+  let lendoGuia = false;
+  ipcMain.handle('guia', () => comErro(verGuiaSeguido));
+  ipcMain.handle('seguir', () => comErro(async () => { // o link ou o código que você copiou
+    if (lendoGuia) throw new Error('I am still reading the other page.');
+    const texto = String(await clipboard.readText()).trim();
+    if (!/^https?:\/\/\S+$/i.test(texto) && !/^[\w+/=\s-]{100,}$/.test(texto)) throw new Error('Copy the link of the build first (Ctrl+C on the address), then click again.');
+    lendoGuia = true;
+    try { seguir({ guia: await abrirGuia(texto), etapa: null }); } finally { lendoGuia = false; }
+    return {};
+  }));
+  ipcMain.handle('etapaDoGuia', (_e, i) => comErro(() => { const s = guiaSeguido(); if (s) seguir({ ...s, etapa: Number.isInteger(i) && s.guia.etapas[i] ? i : null }); return {}; }));
+  ipcMain.handle('pararGuia', () => comErro(() => { seguir(null); return {}; }));
+  ipcMain.handle('precoDoGuia', (_e, qual, lugar) => comErro(() => precoDoGuia(+qual, String(lugar))));
+  ipcMain.on('abrirGuia', () => { const l = guiaSeguido()?.guia.link; if (/^https:\/\//.test(l || '')) shell.openExternal(l); });
   // "Estou usando este item": entra na cópia de trabalho da build, sem mudar o arquivo do Path of Building
   ipcMain.handle('vestir', (_e, lugar, qual) => comErro(async () => { if (copiado?.vez !== qual) throw new Error('Copy the item again.'); await calculo.vestir(String(lugar), copiado.texto, copiado.nome); return {}; }));
   ipcMain.handle('tirar', (_e, lugar) => comErro(async () => { await calculo.tirar(String(lugar)); return {}; }));
@@ -694,7 +799,7 @@ else {
   app.on('second-instance', () => {
     if ((versaoNoDisco() || app.getVersion()) !== app.getVersion()) { reiniciar(); return; }
     visivel = true; mostrarAte = Date.now() + 30000; atualizarVisibilidade(); abrirAjustes(); });
-  app.on('web-contents-created', (_e, c) => { c.on('will-navigate', (e) => e.preventDefault()); c.setWindowOpenHandler(() => ({ action: 'deny' })); });
+  app.on('web-contents-created', (_e, c) => { c.on('will-navigate', (e) => { let casa = ''; try { casa = new URL(e.url).hostname; } catch {} if (!(paginasDeGuia.has(c.id) && /(^|\.)(mobalytics\.gg|poe\.ninja)$/.test(casa))) e.preventDefault(); }); c.on('destroyed', () => paginasDeGuia.delete(c.id)); c.setWindowOpenHandler(() => ({ action: 'deny' })); });
   app.on('window-all-closed', () => {});
   app.on('will-quit', () => { globalShortcut.unregisterAll(); win.fechar(); calculo?.desligar(); });
   app.whenReady().then(iniciar).catch((e) => { // não abriu: se foi por causa de uma atualização, volta para a versão anterior

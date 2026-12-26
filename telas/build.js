@@ -1,9 +1,10 @@
 // Área Build do painel: o que está errado na build e como consertar (nucleo/saude.js).
 'use strict';
-/* global mel, pesoDoGanho, escolherLugar, cartao, mostrarIcone, est, el, T, n, sinal, cor, desenhar, abaDe, numero, botaoPontos, consertar, irPara, avisar, haQuanto, overlay */
+/* global mel, pesoDoGanho, escolherLugar, cartao, mostrarIcone, est, el, T, n, sinal, cor, desenhar, abaDe, numero, botaoPontos, verGuia, abrirSeguir, guiaMudou, gui, consertar, irPara, avisar, haQuanto, overlay */
 const bld = { saude: null, erro: null, lendo: false, aberto: null };
-function outraBuild() { Object.assign(bld, { saude: null, erro: null, arvore: null, plano: null, no: null }); if (est.config.pob !== false) pedirSaude(); }
+function outraBuild() { Object.assign(bld, { saude: null, erro: null, arvore: null, plano: null, no: null }); guiaMudou(); if (est.config.pob !== false) pedirSaude(); }
 function abrirBuild() {
+  if (abaDe('build') === 'guia') { abrirSeguir(); return; }
   if (est.config.pob === false) return;
   if (abaDe('build') === 'atualizar') return;
   if (abaDe('build') === 'arvore') { if (!bld.plano && !bld.lendoArvore) pedirArvore(); } else if (!bld.saude) pedirSaude();
@@ -78,7 +79,7 @@ async function pedirArvore() {
   const r = await overlay.arvore();
   if (atual()) { bld.arvore = r.erro ? { lista: [] } : r; desenhar(); }
 }
-overlay.ouvir('arvoreLida', () => { Object.assign(bld, { arvore: null, pontos: null }); irPara('build', 'arvore'); pedirArvore(); });
+overlay.ouvir('arvoreLida', () => { Object.assign(bld, { arvore: null, pontos: null }); if (est.aba === 'build' && abaDe('build') === 'guia') { bld.plano = null; guiaMudou(); return; } gui.dados = null; irPara('build', 'arvore'); pedirArvore(); });
 const caminhoDoPonto = (x) => x.caminho.map((p, i) => ({ x: p.x, y: p.y, grande: x.notavel && i === x.caminho.length - 1 }));
 // um ponto do plano aparece junto com os outros do plano, com os números
 const marcarNoJogo = (x) => { const p = bld.plano.passos, i = p.indexOf(x); return i < 0 ? overlay.mostrarNaArvore(x.nome, [caminhoDoPonto(x)], 0) : overlay.mostrarNaArvore(x.nome, p.map(caminhoDoPonto), i); };
@@ -163,6 +164,6 @@ function verAtualizar() {
   ];
 }
 function verBuildInteira() {
-  if (est.config.pob === false) return el('p', {}, 'Turn on Path of Building in Settings to use this tab.');
-  return { checkup: verCheckup, arvore: verArvore, mapas: verMapas, atualizar: verAtualizar }[abaDe('build')]();
+  if (est.config.pob === false && abaDe('build') !== 'guia') return el('p', {}, 'Turn on Path of Building in Settings to use this tab.');
+  return { checkup: verCheckup, arvore: verArvore, guia: verGuia, mapas: verMapas, atualizar: verAtualizar }[abaDe('build')]();
 }

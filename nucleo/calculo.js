@@ -178,7 +178,7 @@ function criar({ config, pastaMotor, pastaBuilds, aoMudar = () => {}, log = () =
     if (!await garantirBuild()) throw new Error(SEM_BUILD);
     return pedir(cmd, dados);
   };
-  return { preparo, vestir, tirar, ligar, comparar, conjuntos, equipados: () => comBuild('equipados'), pesos: (lugar) => comBuild('pesos', { lugar }), saude: () => comBuild('saude'), arvore: (tela) => comBuild('arvore', tela), planoDaArvore: (p) => comBuild('planoDaArvore', p), nosDaArvore: () => comBuild('nosDaArvore'), pedacoDaArvore: (id, caminho) => comBuild('pedacoDaArvore', { no: id, caminho }), valores: (texto, lugar) => comBuild('valores', { texto, lugar }), garantirBuild, desligar: () => { encerrar('closed'); mudar({ fase: 'parado' }); }, estado: () => estado, listarBuilds: () => listarBuilds(pastaBuilds), ligado: () => !!proc };
+  return { preparo, trocasDe: (b) => trocas?.lista(b) || [], vestir, tirar, ligar, comparar, conjuntos, equipados: () => comBuild('equipados'), pesos: (lugar) => comBuild('pesos', { lugar }), saude: () => comBuild('saude'), arvore: (tela) => comBuild('arvore', tela), planoDaArvore: (p) => comBuild('planoDaArvore', p), nosDaArvore: () => comBuild('nosDaArvore'), nosDoGuia: (ids) => comBuild('nosDoGuia', { ids }), pedacoDaArvore: (id, caminho) => comBuild('pedacoDaArvore', { no: id, caminho }), valores: (texto, lugar) => comBuild('valores', { texto, lugar }), garantirBuild, desligar: () => { encerrar('closed'); mudar({ fase: 'parado' }); }, estado: () => estado, listarBuilds: () => listarBuilds(pastaBuilds), ligado: () => !!proc };
 }
 
 // O número que resume a troca: Full DPS se a build usa, senão o DPS da habilidade; e a vida efetiva.

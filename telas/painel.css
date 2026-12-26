@@ -104,3 +104,4 @@ table { width: 100%; border-collapse: collapse; } td { padding: 2px 0; vertical-
 .rapida .regra { margin-bottom: 4px; } .lugar.rapida > .chips:first-child { justify-content: flex-start; flex-wrap: wrap; } .resultado.melhor .achado { border-color: var(--ouro); } .achado .mods { margin-top: 4px; }
 .junto { display: flex; gap: 10px; } .junto > :first-child { flex: 1; min-width: 0; } .rapida .regra > span:first-child { flex: none; width: 74px; }
 .motivos td { padding: 2px 8px 2px 0; } .motivos td:last-child { white-space: nowrap; }
+.atos.partes { grid-template-columns: repeat(3, 1fr); } .partes .ato { padding: 6px 2px; } .partes .ato span { font-size: 12px; }

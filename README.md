@@ -57,6 +57,9 @@ O Path of Building (PoE2) precisa estar instalado, mas não precisa estar aberto
   - *no seu guia* aparece quando o ponto tem o contorno azul do guia que você carregou no jogo.
   - Pontos de conjunto de armas ficam fora do plano.
 - *Pronto para mapas?* (botão no Início e no Check-up) compara a build com um alvo por tier. É um guia: 75% de resistência, e dano e vida tirados de um guia do tier 15 e ajustados pela força dos monstros. Os números ficam em `nucleo/saude.js` (`MAPAS`).
+- *Seguir* mostra o que falta no seu personagem para chegar numa build de outra pessoa: passivas (na ordem, com a marca na árvore do jogo), gemas e itens. Copie o link e clique em *Seguir o link que copiei*. Vale guia do Mobalytics, personagem do poe.ninja, link ou código do Path of Building.
+  - Guia com várias etapas (leveling, mapas, endgame): o overlay sugere a etapa pelos pontos que você já tem, e você pode escolher outra.
+  - O guia fica separado: a sua build não muda. No Mobalytics e no poe.ninja abre uma janela com a página por alguns segundos, sem login; se o site pedir uma verificação, responda nela.
 - *Atualizar build* (botão no Início e no alto do Check-up) diz de quando é a build e abre o Path of Building para importar o personagem de novo. Ao salvar lá, o overlay relê sozinho.
 
 **Aba Campanha:** cada área que falta mostra onde fica, o passo a passo e a recompensa. Clique para marcar como feito. O que já está feito fica recolhido no fim. As áreas pelas quais você passou são marcadas sozinhas; as que dão recompensa permanente só com o seu clique ou com *Conferir bônus da campanha*. Se você desmarcar uma quest que já foi feita, uma linha avisa. Se marcar uma que você ainda não fez, a linha fica vermelha na hora: ou a árvore mostra que a recompensa falta, ou o registro do jogo (`Client.txt`) mostra que você não chegou lá. *Conferir bônus da campanha* também conta os pontos de passiva: um por nível e dois por quest de pontos, usados ou não. Se faltar algum, ele diz quantos e de quais quests podem ser. O registro do jogo também mostra o nível de quem está no seu grupo: o overlay reconhece o seu personagem pela build que você importou e salvou no Path of Building, e pergunta quando não dá para saber. As ilhas do Ato 4 são livres: estar numa não marca as outras.
@@ -89,6 +92,7 @@ Uma busca traz dezenas de itens; *Ler mais* lê os próximos sem gastar outra bu
 | como o conjunto da build inteira é escolhido | `nucleo/conjunto.js` |
 | números tirados do Path of Building | `motor-pob/motor.lua` (`ESTATISTICAS`) |
 | importação de builds por código ou link | `nucleo/importar.js` |
+| seguir uma build: leitura do guia, etapas e o que falta | `nucleo/guia.js`, `telas/guia.js` |
 | atualização do Path of Building | `nucleo/atualizar.js` |
 | atualização do overlay | `nucleo/versao.js`; o repositório fica em `package.json` (`repositorio`) |
 | tradução dos itens do jogo em português | `nucleo/portugues.js`; o dicionário é refeito com `ferramentas/gerar-pt.js` |

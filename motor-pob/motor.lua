@@ -653,6 +653,26 @@ function cmds.nosDaArvore()
 	end
 	return { nos = r }
 end
+-- Os pontos de um guia (p.ids), mais os que você já tem: nome, lugar e ligações. inicial = o ponto de partida da classe ou da ascendência, que é de graça.
+function cmds.nosDoGuia(p)
+	if not calcular then error("no build loaded", 0) end
+	local spec, r, visto = build.spec, {}, {}
+	local function entra(n)
+		if not n or visto[n.id] then return end
+		visto[n.id] = true
+		local l, textos, inicio = {}, {}, nil
+		for _, v in ipairs(n.linked or {}) do
+			if v.id then l[#l + 1] = v.id end
+			if v.type == "ClassStart" or v.type == "AscendClassStart" then inicio = true end
+		end
+		for _, t in ipairs(n.sd or {}) do textos[#textos + 1] = limpar(t) end
+		local inicial = (n.type == "ClassStart" or n.type == "AscendClassStart") or nil
+		r[#r + 1] = { id = n.id, nome = n.dn, tipo = n.type, x = n.x, y = n.y, l = l, textos = textos, inicio = inicio, inicial = inicial, asc = n.ascendancyName, a = n.alloc and (n.allocMode or 0) or nil }
+	end
+	for _, id in ipairs(p.ids or {}) do entra(spec.nodes[id]) end
+	for _, n in pairs(spec.nodes) do if n.alloc then entra(n) end end
+	return { nos = r }
+end
 -- A árvore salva com o que a tela mostrou de diferente. p.por e p.tirar: ids. A build em si não muda: tudo entra só na conta.
 local function arvoreDaTela(p)
 	local spec, t = build.spec, { pegos = {}, por = {}, tirar = {} }

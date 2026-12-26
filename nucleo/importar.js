@@ -33,7 +33,8 @@ function nomeDaBuild(xml, nome) {
   const sugerido = String(nome || '').trim() || `${asc && asc !== 'None' ? asc : atributo(xml, 'className') || 'Build'} lvl ${atributo(xml, 'level') || '?'}`;
   return sugerido.replace(/[^\p{L}\p{N} ()'_-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Build';
 }
-async function importar(entrada, { fetch, pasta, nome }) {
+// código colado ou link -> o XML da build
+async function buscarXml(entrada, { fetch }) {
   let codigo = String(entrada || '').trim();
   if (!codigo) throw new Error('Paste a Path of Building code or a build link first.');
   if (/^https?:\/\//i.test(codigo)) {
@@ -44,9 +45,12 @@ async function importar(entrada, { fetch, pasta, nome }) {
     codigo = await r.text();
     if (codigo.length > MAXIMO) throw new Error('This build is too large.');
   }
-  const xml = abrirCodigo(codigo), final = nomeDaBuild(xml, nome), arquivo = path.join(pasta, `${final}.xml`);
+  return abrirCodigo(codigo);
+}
+async function importar(entrada, { fetch, pasta, nome }) {
+  const xml = await buscarXml(entrada, { fetch }), final = nomeDaBuild(xml, nome), arquivo = path.join(pasta, `${final}.xml`);
   fs.mkdirSync(pasta, { recursive: true });
   fs.writeFileSync(arquivo, xml);
   return { arquivo, nome: final };
 }
-module.exports = { importar, abrirCodigo, enderecoDoCodigo, nomeDaBuild };
+module.exports = { importar, buscarXml, abrirCodigo, enderecoDoCodigo, nomeDaBuild };

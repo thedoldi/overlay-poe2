@@ -289,11 +289,12 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     return buscarNoTrade(item, ficha, aviso);
   }
   async function precoDoNome(nome) { return (await moedas()).tabela.get(chaveNome(nome)) || null; }
+  async function tipicoDoUnico(nome) { const u = (await unicos().catch(() => [])).filter((x) => chaveNome(x.nome) === chaveNome(nome)).sort((a, b) => a.corrompido - b.corrompido || b.anuncios - a.anuncios)[0]; return u ? { preco: texto(u.div), base: u.base } : null; }
   async function nomesConhecidos() { return [...(await moedas()).tabela.values()].map((e) => e.nome); }
   async function tabelaDe(tipo) { return ((await moedas()).categorias[tipo] || []).slice(0, 40).map((e) => ({ nome: e.nome, preco: texto(e.div), variacao: e.variacao })); }
 
   return {
-    precificar, refazer, procurar, lerItens, linkDaBusca, buscasRestantes: () => limites.busca.sobra(), ligas, liga, texto, moedas, precoDoNome, nomesConhecidos, tabelaDe, icones: () => doDisco('static'), esquecer: () => memoria.clear(),
+    precificar, refazer, procurar, lerItens, linkDaBusca, buscasRestantes: () => limites.busca.sobra(), ligas, liga, texto, moedas, precoDoNome, tipicoDoUnico, nomesConhecidos, tabelaDe, icones: () => doDisco('static'), esquecer: () => memoria.clear(),
     exaltados: (valor, moeda = 'divine') => (moeda === 'exalted' ? valor : (valor / (moeda === 'divine' ? 1 : taxas[moeda] || Infinity)) * (taxas.exalted || 0)), CATEGORIAS: MOEDAS, _testes: { preparar, montarBusca, ajustesCom },
   };
 }

@@ -9,7 +9,7 @@ function el(tag, props = {}, ...filhos) {
 }
 const est = { config: { teclas: {} }, aba: 'inicio', item: null, preco: null, conta: null, tela: null, missoes: [], campanha: null, calculo: {}, tipo: 'Currency', tabela: null, filtros: null, buscando: false };
 // as abas de cima de cada área; a primeira é a que abre. As telas de TELAS não têm aba: abrem por um botão e têm um "voltar"
-const ABAS = { build: { checkup: 'Check-up', arvore: 'Tree' }, melhorias: { rapida: 'Quick', inteira: 'Whole build', lugar: 'Advanced' } };
+const ABAS = { build: { checkup: 'Check-up', arvore: 'Tree', guia: 'Follow' }, melhorias: { rapida: 'Quick', inteira: 'Whole build', lugar: 'Advanced' } };
 const TELAS = { mapas: 'Ready for maps?', atualizar: 'Update build', tabela: 'Price list' };
 est.sub = {};
 const abaDe = (area) => est.sub[area] || Object.keys(ABAS[area] || {})[0];

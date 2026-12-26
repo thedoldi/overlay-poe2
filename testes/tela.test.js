@@ -69,3 +69,10 @@ test('números do jogo: pilha no canto de cima, nível da gema em romano no de b
   assert.equal(D.pilha(casa([[30, 3, G3]]), c), null); // longe do canto é desenho, não número
   assert.deepEqual([D.nivel(casa([[34, 33, IV]]), c), D.nivel(casa([[29, 33, XII]]), c), D.nivel(casa([]), c)], [4, 12, null]);
 });
+
+test('telas do painel: nenhuma função ou constante com o mesmo nome em dois arquivos', () => {
+  const fs = require('fs'), path = require('path'), pasta = path.join(__dirname, '..', 'telas'), donos = new Map();
+  for (const [, arq] of fs.readFileSync(path.join(pasta, 'painel.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)) {
+    for (const [, nome] of fs.readFileSync(path.join(pasta, arq), 'utf8').matchAll(/^(?:async )?(?:function|const|let|var) ([\w$]+)/gm)) { assert.ok(!donos.has(nome), `${nome}: ${donos.get(nome)} e ${arq}`); donos.set(nome, arq); }
+  }
+});

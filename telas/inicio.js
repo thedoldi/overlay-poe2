@@ -17,6 +17,7 @@ function verInicio() {
     el('h3', {}, 'My build'),
     el('div', { class: 'acoes' },
       acao('What to fix', q > 0 ? (q === 1 ? '1 thing to fix, worst first' : `${q} things to fix, worst first`) : 'Finds what is weak and the cheapest fix.', () => irPara('build', 'checkup')),
+      acao('Follow a build', 'Copy the link of a guide and see what is missing on your character.', () => irPara('build', 'guia')),
       acao('Find a better item', 'Slot, goal and price. That is all.', () => irPara('melhorias', 'rapida')),
       acao('Best buy for my money', 'Say how much you have.', () => { mel.qual = 'Any slot'; irPara('melhorias', 'rapida'); }),
       acao('Ready for maps?', 'Compares your build with each tier.', () => irPara('build', 'mapas')),
