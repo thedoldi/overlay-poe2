@@ -74,7 +74,7 @@ async function itemCopiado() {
     // o DPS e a defesa para a busca vêm do Path of Building; se ele ainda estiver abrindo, vale o que está escrito no item
     const ficha = (await Promise.race([conta, dormir(2500)]))?.ficha;
     const r = await mercado.precificar(item, { ficha: ficha && Object.fromEntries(['pdps', 'edps', 'ar', 'ev', 'es'].filter((k) => ficha[k] > 0).map((k) => [k, ficha[k]])), aviso: (s) => atual() && mandar('preco', { vez: minha, esperando: s }) });
-    if (atual()) mandar('preco', { vez: minha, ...r, ex: r.div != null ? mercado.exaltados(r.div) : null });
+    if (atual()) mandar('preco', { vez: minha, ...emExaltados(r) });
   } catch (e) { log(`preco: ${e.message}`); if (atual()) mandar('preco', { vez: minha, erro: e.message }); }
 }
 
@@ -320,6 +320,7 @@ async function verGuiaSeguido() {
     etapas: guia.etapas.map((e) => ({ titulo: e.titulo, pontos: contar(e) })), sugerida, qual, ...guiaMod.comparar(guia.etapas[qual], minha, { nos, pegos }), nosProntos: !!nos,
   };
 }
+const emExaltados = (r) => ({ ...r, ex: r.div != null ? mercado.exaltados(r.div) : null, exPedido: r.divPedido != null ? mercado.exaltados(r.divPedido) : null });
 // quanto custa um item como o do guia; o preço de um raro vem de uma busca com mods parecidos
 const CATEGORIA_DO_LUGAR = { Helmet: 'armour.helmet', 'Body Armour': 'armour.chest', Gloves: 'armour.gloves', Boots: 'armour.boots', Amulet: 'accessory.amulet', Ring: 'accessory.ring', Belt: 'accessory.belt', 'Weapon 1': 'weapon' };
 async function precoDoGuia(qual, lugar) {
@@ -334,7 +335,7 @@ async function precoDoGuia(qual, lugar) {
   }
   const ficha = cfg().pob.ligado ? (await calculo.comparar(item.texto).catch(() => null))?.ficha : null;
   const r = await mercado.precificar(item, { ficha: ficha && Object.fromEntries(['pdps', 'edps', 'ar', 'ev', 'es'].filter((k) => ficha[k] > 0).map((k) => [k, ficha[k]])), aviso: (s) => aviso(`Waiting ${s}s for the trade site limit…`) });
-  return { preco: r.preco, link: r.link, total: r.total, folgada: !!r.folgada, incerto: !!r.incerto };
+  return { preco: r.preco || r.pedido, link: r.link, total: r.total, folgada: !!r.folgada, incerto: !!r.incerto || !!r.fraca };
 }
 // ---------- marca e seta em cima da árvore ----------
 // Marca os pontos escolhidos onde eles estão; o que está fora da tela ganha uma seta. A marca acompanha a árvore, tira o que já foi pego
@@ -626,7 +627,7 @@ function ligarPedidos() {
     else if (a === 'tamanhoAutomatico') { config.mudar({ painel: { largura: configMod.PADRAO.painel.largura, altura: 0 } }); mandarTudo(); }
     else if (a === 'mover') ACOES[a]();
   });
-  ipcMain.handle('refazer', async (_e, ref, a) => { try { return await mercado.refazer(+ref, a); } catch (e) { return { erro: e.message }; } });
+  ipcMain.handle('refazer', async (_e, ref, a) => { try { return emExaltados(await mercado.refazer(+ref, a)); } catch (e) { return { erro: e.message }; } });
   const comErro = async (f) => { try { return await f(); } catch (e) { log(`melhorias: ${e.message}`); return { erro: e.message }; } };
   const espera = (s) => aviso(`Waiting ${s}s for the trade site limit…`);
   ipcMain.handle('equipados', () => comErro(async () => { const r = await calculo.equipados(); return { ...r, lugares: r.lugares.map((l) => ({ ...l, objetivos: objetivosDe(l) })), restam: mercado.buscasRestantes() }; }));

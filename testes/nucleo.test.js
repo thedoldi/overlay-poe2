@@ -140,3 +140,35 @@ and willingly gave her body and soul to the depths.
   const soHistoria = require('../nucleo/item.js').ler('Item Class: Rings\nRarity: Unique\nX\nGold Ring\n--------\nItem Level: 5\n--------\nA tale of gold.\nAnd nothing more.');
   assert.equal(soHistoria.mods.length, 0);
 });
+
+// o caso real: cajado com um mod fraco, um anúncio só na mesma base e muitos iguais ou melhores em outra base
+const CAJADO = 'Item Class: Quarterstaves\nRarity: Rare\nMorbid Song\nHefty Quarterstaff\n--------\nItem Level: 60\n--------\n{ Implicit Modifier }\n41% chance to Daze on Hit\n--------\n{ Suffix Modifier "a" }\nGain 11 Life per enemy killed\n{ Suffix Modifier "b" }\nLeeches 7.68% of Physical Damage as Mana\n{ Suffix Modifier "c" }\n+4 to Level of all Melee Skills';
+function mercadoCom(responder) { // responder(busca) -> os preços em exalted
+  const buscas = [], ok = (j) => ({ ok: true, status: 200, headers: new Map(), json: async () => j }), base = siteFalso([]);
+  let precos = [];
+  const fetch = async (url, o) => {
+    if (url.includes('/data/stats')) return ok({ result: [{ id: 'explicit', entries: [{ id: 'explicit.vida', text: 'Gain # Life per enemy killed' }, { id: 'explicit.mana', text: 'Leeches #% of Physical Damage as Mana' }, { id: 'explicit.nivel', text: '# to Level of all Melee Skills' }] }, { id: 'implicit', entries: [{ id: 'implicit.daze', text: 'Dazes on Hit' }] }] });
+    if (url.includes('/data/items')) return ok({ result: [{ entries: [{ type: 'Hefty Quarterstaff' }] }] });
+    if (url.includes('/search/')) { const b = JSON.parse(o.body).query; buscas.push(b); precos = responder(b); return ok({ id: 'x', total: precos.length, result: precos.map(String) }); }
+    if (url.includes('/fetch/')) return ok({ result: precos.map((amount, i) => ({ listing: { price: { amount, currency: 'exalted' }, account: { name: `v${i}` } } })) });
+    return base(url, o);
+  };
+  return { buscas, m: mercado.criar({ fetch, pasta: fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), versao: 't', config: () => ({ ...PADRAO, busca: { ...PADRAO.busca, margemLimite: 1 } }) }) };
+}
+test('preço: um anúncio caro na mesma base não vale mais que iguais ou melhores baratos de outra base', async () => {
+  const { m, buscas } = mercadoCom((b) => (b.type ? [71] : [1, 1, 1, 2, 2, 3])), r = await m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.equal(r.preco, '1 ex'); assert.ok(!r.fraca); assert.equal(buscas.length, 2);
+  const ids = (b) => b.stats.flatMap((s) => s.filters.map((f) => f.id));
+  assert.deepEqual(ids(buscas[0]), ['explicit.mana', 'explicit.nivel']); // o mod fraco não entra
+  assert.deepEqual(ids(buscas[1]), ['explicit.mana', 'explicit.nivel', 'implicit.daze']);
+  assert.deepEqual(buscas[1].filters.type_filters.filters, { category: { option: 'weapon.warstaff' }, rarity: { option: 'nonunique' } });
+  assert.deepEqual(r.filtros.map((f) => [f.texto, f.ligado]), [['Physical DPS', true], ['Gain 11 Life per enemy killed', false], ['Leeches 7.68% of Physical Damage as Mana', true], ['+4 to Level of all Melee Skills', true], ['Hefty Quarterstaff', false]]);
+  await m.refazer(r.ref, r.filtros.map((f) => ({ ligado: true, min: f.min }))); assert.equal(buscas.at(-1).type, 'Hefty Quarterstaff'); // ligar "mesma base" volta para ela
+});
+test('preço: com um anúncio só, não diz um valor; muitos na mesma base, não procura mais', async () => {
+  const so = mercadoCom((b) => (b.stats[0].type === 'count' ? [2, 2, 2, 2, 2] : [71])), r = await so.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.deepEqual([r.fraca, r.preco, r.pedido, r.piso, r.total], [true, null, '71 ex', '2 ex', 1]);
+  const nada = mercadoCom((b) => (b.stats[0].type === 'count' ? [] : [71])), s = await nada.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.deepEqual([s.fraca, s.div, s.piso], [true, null, null]);
+  const { m, buscas } = mercadoCom(() => [5, 5, 6, 6, 7]); assert.equal((await m.precificar(item.ler(CAJADO), {})).preco, '5 ex'); assert.equal(buscas.length, 1);
+});

@@ -39,10 +39,12 @@ function verPreco() {
   if (p.erro) return el('p', { class: 'ruim' }, p.erro);
   const out = [];
   if (p.possiveis) out.push(el('p', { class: 'fraco' }, p.possiveis.length ? 'Could be:' : 'No unique found for this base.'), el('table', {}, p.possiveis.map((u) => el('tr', {}, el('td', {}, u.nome), el('td', {}, u.preco)))));
+  else if (p.fraca) out.push(el('p', { class: 'preco duvida' }, 'Price unknown'), el('p', {}, p.total === 1 ? `Only 1 similar item for sale, asking ${p.pedido}. One ad alone does not tell the value.` : `Only ${p.total} similar items for sale, asking about ${p.pedido}. Too few to tell the value.`), p.piso && el('p', {}, `Items a little worse sell from ${p.piso}.`));
   else out.push(el('p', { class: 'preco' }, p.preco ? (p.incerto ? '~ ' : '') + p.preco : 'No similar item for sale'));
   if (p.cada) out.push(el('p', { class: 'fraco' }, `${p.cada} each`));
+  if (p.fraca) return out;
   if (p.fonte === 'trade') {
-    const detalhes = [`${n(p.total)} similar on trade`, p.faixa && p.incerto && `asking ${p.faixa}`, p.folgada && 'loose search', p.vendaPessoal && 'includes in-person sellers'].filter(Boolean);
+    const detalhes = [p.total === 1 ? '1 similar on trade' : `${n(p.total)} similar on trade`, p.filtros?.some((f) => f.base && !f.ligado) && 'any base of the same type', p.faixa && p.incerto && `asking ${p.faixa}`, p.folgada && 'loose search', p.vendaPessoal && 'includes in-person sellers'].filter(Boolean);
     out.push(el('p', { class: 'fraco' }, detalhes.map(T).join(' · ')));
   } else if (p.fonte) out.push(el('p', { class: 'fraco' }, ['poe.ninja', p.variacao != null && `${sinal(p.variacao, 0)}% in 7 days`, p.nota].filter(Boolean).map(T).join(' · ')));
   return out;
@@ -84,7 +86,7 @@ function verFiltros() {
   if (!p?.filtros?.length) return null;
   est.filtros ||= p.filtros.map((f) => ({ ...f }));
   return [el('h3', {}, 'Search filters'), est.filtros.map((f, i) => el('div', { class: `filtro${f.ligado ? '' : ' nao'}` },
-    el('button', { onclick: () => { f.ligado = !f.ligado; desenhar(); }, title: 'Use this filter' }, f.ligado ? '☑' : '☐'), el('span', {}, f.texto),
+    el('button', { onclick: () => { f.ligado = !f.ligado; desenhar(); }, title: 'Use this filter' }, f.ligado ? '☑' : '☐'), el('span', {}, f.base ? [T('Same base: '), f.texto].join('') : f.texto),
     f.min != null && numero(`filtro${i}`, { ler: () => f.min, mudar: (v) => { f.min = v; }, passo: () => (Number.isInteger(f.valor) || Math.abs(f.valor) >= 10 ? 1 : 0.1), min: -99999, negativo: f.valor < 0 }))),
   el('div', { class: 'linha-botoes' }, el('button', { onclick: refazer }, est.buscando ? 'Searching…' : 'Search again'), p.link && el('button', { onclick: () => overlay.acao('abrir', p.link) }, 'Open on trade site'))];
 }
@@ -112,7 +114,7 @@ function verItem() {
 }
 
 // ---------- vale a pena pegar? ----------
-const PALAVRAS = { usar: ['Use it', 'bom'], vender: ['Sell it', 'ouro'], guardar: ['Keep it for later', 'gema'], ignorar: ['Leave it', 'fraco'], usando: ['In use', 'bom'] };
+const PALAVRAS = { usar: ['Use it', 'bom'], vender: ['Sell it', 'ouro'], guardar: ['Keep it for later', 'gema'], ignorar: ['Leave it', 'fraco'], conferir: ['Check the price', 'gema'], usando: ['In use', 'bom'] };
 const venderDe = () => est.config.venderDe ?? 5;
 function verVeredito() {
   const i = est.item, c = est.conta, lugares = c?.lugares?.filter((l) => !l.erro && l.destaque).map((l) => ({ lugar: l.lugar, dps: l.destaque.dps?.pct || 0, ehp: l.destaque.ehp?.pct || 0, faltam: l.faltam, mesmo: l.mesmo }));
@@ -123,7 +125,7 @@ function verVeredito() {
   const ganho = v.nota != null && [v.dps && `${sinal(v.dps, 1)}% DPS`, v.ehp && `${sinal(v.ehp, 1)}% EHP`].filter(Boolean).join(', ');
   const porque = {
     ganho: () => [`${ganho}: `, T(v.lugar)].map(T).join(''), nivel: () => `Better than yours (${ganho}), but it asks for level ${v.nivelDoItem}.`, atributos: () => `Better than yours (${ganho}), but you are short of ${v.faltam.map((f) => `${f.falta} ${T(f.nome)}`).join(', ')}.`,
-    preco: () => (est.preco.incerto ? 'Similar items ask for this. Start a little below and lower it if nobody buys.' : 'It sells for this.'), barato: () => 'It is worth very little.', mesmo: () => 'This is the item you are wearing.', igual: () => 'It changes nothing in your build, and it sells for little.', pior: () => 'Yours is better, and it sells for little.', semLugar: () => 'It does not fit your build, and it sells for little.',
+    preco: () => (est.preco.incerto ? 'Similar items ask for this. Start a little below and lower it if nobody buys.' : 'It sells for this.'), duvida: () => 'Too few similar items to know the price. Open it on the trade site and compare before selling or throwing it away.', barato: () => 'It is worth very little.', mesmo: () => 'This is the item you are wearing.', igual: () => 'It changes nothing in your build, and it sells for little.', pior: () => 'Yours is better, and it sells for little.', semLugar: () => 'It does not fit your build, and it sells for little.',
   }[v.motivo]();
   const [palavra, classe] = PALAVRAS[v.palavra];
   return el('div', { class: `veredito ${classe}` }, el('b', {}, palavra), el('span', {}, porque));

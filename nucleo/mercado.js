@@ -22,6 +22,12 @@ const DA_ARMA = /^(#% increased physical damage|adds # to # (physical|fire|cold|
 const DA_ARMADURA = /^(#% increased (armour|evasion|energy shield).*|# to (armour|evasion rating|maximum energy shield))$/;
 const SEM_VALOR = /(light radius|stun threshold|reduced attribute requirements|^# to accuracy rating$)/;
 
+// Mods que quase não mudam o preço: aparecem nos filtros, mas desligados. Exigir um deles só esconde itens iguais ou melhores.
+const FRACO = /(per enemy killed|stun (buildup|duration|recovery)|thorns damage|life regeneration per second|^#% (reduced|increased) (poison|bleeding|ignite|chill|freeze|shock) duration on you)/;
+// Nestes a base muda o que o item faz além dos números (habilidade própria), então a busca fica sempre na mesma base.
+const PRESO_NA_BASE = /^(weapon\.(staff|wand|sceptre|trap|talisman)|armour\.quiver|jewel|flask|map|sanctum)/;
+const POUCOS = 5, QUASE_NENHUM = 3; // menos de 5 anúncios: procura mais solto; menos de 3: não dá para dizer o preço
+
 const chaveNome = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 const chaveMod = (s) => String(s).toLowerCase().replace(/ \(local\)$/, '').replace(/[+-]#/g, '#').replace(/\s+/g, ' ').trim();
 const paraBaixo = (v) => (Math.abs(v) >= 10 ? Math.floor(v) : Math.floor(v * 100) / 100);
@@ -169,11 +175,16 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
       const k = chaveMod(mod.molde);
       if (SEM_VALOR.test(k) || (arma && filtros.length && DA_ARMA.test(k)) || (armadura && DA_ARMADURA.test(k))) continue;
       const m = acharMod(indice, mod, arma || armadura);
-      if (m) filtros.push({ tipo: 'mod', ids: m.ids, texto: mod.texto, valor: m.valor });
+      if (m) filtros.push({ tipo: 'mod', ids: m.ids, texto: mod.texto, valor: m.valor, fraco: FRACO.test(k) });
     }
+    if (filtros.some((x) => !x.fraco)) for (const x of filtros) x.desligado = x.fraco; // só os fracos no item: aí valem eles
+    // o implícito é da base; procurando em qualquer base do mesmo tipo, ele vira filtro. Se o site não o conhece, a busca não sai da base
+    const implicitos = item.mods.filter((m) => m.tipo === 'implicit').map((m) => acharMod(indice, { ...m, molde: m.molde.replace(/^#% chance to daze on hit$/, 'dazes on hit') }, false)?.ids.filter((id) => id.startsWith('implicit.')));
+    const podeAmpliar = !!base && ['Rare', 'Magic'].includes(item.raridade) && /^(weapon|armour|accessory)\./.test(cat) && !PRESO_NA_BASE.test(cat) && filtros.length > 0 && implicitos.every((i) => i?.length);
+    if (podeAmpliar) filtros.push({ tipo: 'base', texto: base });
     const soBase = item.raridade === 'Normal' && item.equipamento;
     if ((soBase || /Wombgift/.test(base || '')) && item.nivel) filtros.push({ tipo: 'nivel', texto: 'Item level', valor: item.nivel });
-    const p = { ref: ++seq, item, base, soBase, filtros };
+    const p = { ref: ++seq, item, base, soBase, filtros, implicitos };
     buscas.set(p.ref, p);
     if (buscas.size > 30) buscas.delete(buscas.keys().next().value);
     return p;
@@ -184,6 +195,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     const { item, base } = p;
     const usados = p.filtros.map((f, i) => ({ ...f, ...ajustes[i] })).filter((f) => f.ligado);
     const mods = usados.filter((f) => f.tipo === 'mod');
+    const daBase = p.filtros.findIndex((f) => f.tipo === 'base'), ampla = !!base && daBase >= 0 && !ajustes[daBase]?.ligado; // ampla: qualquer base do mesmo tipo
     const filtro = (id, min) => ({ id, disabled: false, ...(min != null && { value: { min } }) });
     const stats = [];
     if (faltando > 0 && mods.length > 1) stats.push({ type: 'count', value: { min: Math.max(1, mods.length - faltando) }, filters: mods.flatMap((m) => m.ids.map((id) => filtro(id, m.min))) });
@@ -191,11 +203,13 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
       stats.push({ type: 'and', filters: mods.filter((m) => m.ids.length === 1).map((m) => filtro(m.ids[0], m.min)) });
       for (const m of mods.filter((x) => x.ids.length > 1)) stats.push({ type: 'count', value: { min: 1 }, filters: m.ids.map((id) => filtro(id, m.min)) });
     }
+    if (ampla && p.implicitos.length) stats.push(...p.implicitos.map((ids) => ({ type: 'count', value: { min: 1 }, filters: ids.map((id) => filtro(id)) })));
     const query = { status: { option: comVendaPessoal ? 'available' : 'securable' }, stats, filters: {} };
     if (item.raridade === 'Unique' && item.nome !== item.base) query.name = item.nome;
-    if (base) query.type = base;
+    if (base && !ampla) query.type = base;
     const tipo = {};
-    if (!base && item.categoria) tipo.category = { option: item.categoria };
+    if ((!base || ampla) && item.categoria) tipo.category = { option: item.categoria };
+    if (ampla) tipo.rarity = { option: 'nonunique' };
     if (p.soBase) tipo.rarity = { option: 'normal' };
     const equip = Object.fromEntries(usados.filter((f) => f.tipo === 'equip' && f.min != null).map((f) => [f.chave, { min: f.min }]));
     const outros = {};
@@ -212,7 +226,9 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   // a busca de um item sugerido, com tudo o que ele tem já preenchido no site: categoria, defesa ou DPS, cada mod, nível e preço máximo
   async function buscaCheia({ base, nome, filtros: f }) {
     const p = await preparar({ nome, base, categoria: f.categoria, raridade: f.raridade, corrompido: f.corrompido, mods: f.mods.map((m) => lerMod(m.texto, m.tipo)) }, f.ficha);
+    p.filtros = p.filtros.filter((x) => x.tipo !== 'base');
     if (!p.filtros.length) return null;
+    for (const x of p.filtros) x.desligado = false;
     for (const x of p.filtros) { const id = x.tipo === 'mod' && f.mods.find((m) => m.texto === x.texto)?.id; if (id) x.ids = [id]; } // o anúncio diz o código certo de cada mod
     if (f.categoria) p.base = null; // qualquer base do mesmo tipo: tirando um filtro, aparecem outros itens
     const b = montarBusca(p, ajustesCom(p, 1)), g = b.query.filters;
@@ -245,7 +261,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
       fonte: 'trade', ref: p.ref, total: achado.total || 0, div: e?.div ?? null, preco: e ? texto(e.div) : null, incerto: !!e?.incerto,
       faixa: e && texto(e.min) !== texto(e.max) ? `${texto(e.min)} to ${texto(e.max)}` : null,
       anuncios: anuncios.map((a) => a.texto), vendaPessoal: !!opcoes?.comVendaPessoal,
-      filtros: p.filtros.map((f, i) => ({ texto: f.texto, valor: f.valor, ...ajustes[i] })),
+      filtros: p.filtros.map((f, i) => ({ texto: f.texto, base: f.tipo === 'base', valor: f.valor, ...ajustes[i] })),
       link: `${PAGINA}/${encodeURIComponent(l)}/${encodeURIComponent(achado.id)}`,
     };
   }
@@ -265,21 +281,32 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   }
   const linkDaBusca = async (busca) => `${PAGINA}/${encodeURIComponent(await liga())}?q=${encodeURIComponent(JSON.stringify(busca))}`;
 
-  const ajustesCom = (p, fator) => p.filtros.map((f) => ({ ligado: true, min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : paraBaixo(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
+  const ajustesCom = (p, fator, ampla = false) => p.filtros.map((f) => ({ ligado: !f.desligado && !(f.tipo === 'base' && ampla), min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : paraBaixo(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
 
   async function buscarNoTrade(item, ficha, aviso) {
     await moedas().catch(() => {}); // para converter os preços dos anúncios
-    const p = await preparar(item, ficha), b = config().busca, nMods = p.filtros.filter((f) => f.tipo === 'mod').length;
-    const r = await executar(p, ajustesCom(p, b.fator), {}, aviso);
-    if (r.total) return r;
-    return { ...(await executar(p, ajustesCom(p, b.fatorFolgado), { faltando: nMods >= 5 ? 2 : nMods >= 2 ? 1 : 0, comVendaPessoal: true }, aviso)), folgada: true };
+    const p = await preparar(item, ficha), b = config().busca, nMods = p.filtros.filter((f) => f.tipo === 'mod' && !f.desligado).length, tem = (r) => (r.div == null ? 0 : r.total);
+    const mesma = await executar(p, ajustesCom(p, b.fator), {}, aviso);
+    if (tem(mesma) >= POUCOS) return mesma;
+    // poucos na mesma base: itens iguais ou melhores de outra base do mesmo tipo também dizem quanto este vale
+    const ampla = p.filtros.some((f) => f.tipo === 'base') ? await executar(p, ajustesCom(p, b.fator, true), {}, aviso) : null;
+    const melhor = ampla && tem(ampla) >= tem(mesma) ? ampla : mesma;
+    if (tem(melhor) >= QUASE_NENHUM) return melhor;
+    const solta = { ...(await executar(p, ajustesCom(p, b.fatorFolgado, true), { faltando: nMods >= 5 ? 2 : nMods >= 2 ? 1 : 0, comVendaPessoal: true }, aviso)), folgada: true };
+    return tem(melhor) ? semCerteza(melhor, solta) : semCerteza(solta);
+  }
+  // Um ou dois anúncios não dizem quanto o item vale: o que eles pedem é só um pedido. O preço fica com o de itens um pouco piores, se houver.
+  function semCerteza(r, solta) {
+    if (r.div == null || r.total >= QUASE_NENHUM) return r;
+    const piso = solta?.div != null && solta.total >= POUCOS && solta.div < r.div ? solta : null;
+    return { ...r, fraca: true, pedido: r.preco, divPedido: r.div, piso: piso?.preco || null, div: piso?.div ?? null, preco: null };
   }
   async function refazer(ref, ajustes, aviso) {
     const p = buscas.get(ref);
     if (!p) throw new Error('this search expired, press Ctrl+C on the item again');
     const limpos = p.filtros.map((_, i) => ({ ligado: !!ajustes[i]?.ligado, min: Number.isFinite(ajustes[i]?.min) ? ajustes[i].min : null }));
     const r = await executar(p, limpos, {}, aviso);
-    return r.total ? r : executar(p, limpos, { comVendaPessoal: true }, aviso);
+    return semCerteza(r.total ? r : await executar(p, limpos, { comVendaPessoal: true }, aviso));
   }
 
   // ---------- o preço de um item copiado ----------

@@ -14,6 +14,7 @@ function julgar({ equipamento, lugares, calculando, preco, procurando, objetivo 
     return { palavra: 'usar', motivo: 'ganho', ...melhor };
   }
   if (vende) return { palavra: 'vender', motivo: 'preco' };
+  if (preco?.fraca && preco.exPedido >= venderDe) return { palavra: 'conferir', motivo: 'duvida' };
   if ((equipamento && calculando) || procurando) return { palavra: null };
   return { palavra: 'ignorar', motivo: !equipamento ? 'barato' : melhor ? (!melhor.dps && !melhor.ehp ? 'igual' : 'pior') : 'semLugar' };
 }

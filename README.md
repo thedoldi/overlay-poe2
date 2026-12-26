@@ -12,8 +12,6 @@ Overlay grátis para Path of Exile 2: preço dos itens, quanto cada item muda a 
 
 Quando sai uma versão nova, o overlay avisa. Ele só instala se você clicar.
 
-**Primeira vez?** Siga o [guia passo a passo](https://github.com/thedoldi/overlay-poe2/tree/main/guia), com imagens: instalar o Path of Building, importar o personagem, usar cada tela e craftar um anel. Para ter tudo separado em abas, baixe o [guia em HTML](https://github.com/thedoldi/overlay-poe2/blob/main/guia/index.html) e abra no navegador.
-
 **English:** free Path of Exile 2 overlay with item prices, build gains calculated by Path of Building, passive tree advice and a campaign guide. Download `Overlay-POE2-….zip` from the [latest release](https://github.com/thedoldi/overlay-poe2/releases/latest), extract it and open `My PoE2 Overlay.exe`. The language is the first option in Settings. The zip has a read-me in English. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
 ## Sobre
@@ -31,6 +29,8 @@ O Path of Building (PoE2) precisa estar instalado, mas não precisa estar aberto
 **Atualização do Path of Building:** ao abrir e a cada 6 horas, o overlay compara a versão instalada com a oficial (GitHub do Path of Building) e baixa só o que mudou. Ele espera se o Path of Building estiver aberto, confere cada arquivo, guarda os antigos e testa o calculador; se algo falhar, volta para a versão anterior. Suas builds e opções não são tocadas. Dá para desligar nos Ajustes.
 
 **Atualização do overlay:** ao abrir, a cada hora e quando você abre os Ajustes, ele olha se há uma versão nova neste repositório e avisa. Nada é instalado sem o seu clique. Ao clicar, ele baixa só o código (perto de 1,5 MB), confere o arquivo, guarda a versão atual e reinicia. Se a versão nova não abrir, a anterior volta sozinha. Quando muda também o programa em volta do código (Electron), ele abre a página para baixar o zip completo. O aviso pode ser desligado nos Ajustes. As mudanças que você fez no código são trocadas pela versão nova; a cópia anterior fica em `%APPDATA%\my-poe2-overlay\atualizacao-overlay\anterior`.
+
+**Preço de raros e mágicos:** a busca começa na mesma base. Com menos de 5 anúncios, ela passa para qualquer base do mesmo tipo (menos cajados, varinhas e cetros, em que a base dá a habilidade), porque um item igual ou melhor e mais barato limita o valor do seu. Mods que quase não mudam o preço, como vida por inimigo morto, vêm desligados nos filtros. Com só 1 ou 2 anúncios o painel diz *Preço incerto* em vez de mandar vender.
 
 **Jogo em português:** o Path of Building só lê inglês, então o texto do Ctrl+C é traduzido antes da conta. Um mod que não esteja no dicionário fica fora e aparece em vermelho no painel. O painel de missões do jogo só é reconhecido em inglês.
 
@@ -100,7 +100,6 @@ Uma busca traz dezenas de itens; *Ler mais* lê os próximos sem gastar outra bu
 | tradução dos itens do jogo em português | `nucleo/portugues.js`; o dicionário é refeito com `ferramentas/gerar-pt.js` |
 | leitura do inventário por imagem | `nucleo/grade.js`, e os números em `nucleo/digitos.js` |
 | guia dos atos | `dados/campanha.json` |
-| guia de uso para iniciantes | `guia/README.md`; depois rode `node ferramentas/gerar-guia.js` para refazer o `guia/index.html` |
 | leitura da tela de passivas | `nucleo/passivas.js` e `dados/arvore.json` |
 
 O código fica em `resources\app`. Depois de mudar, feche o overlay (ícone perto do relógio, Sair) e abra de novo.

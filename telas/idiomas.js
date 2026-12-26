@@ -51,6 +51,10 @@ const PORTUGUES = {
   // preço
   'Looking for the price…': 'Procurando o preço…', 'Waiting for the trade site limit ({}s)…': 'Esperando o limite do site de trade ({}s)…', 'Waiting {}s for the trade site limit…': 'Esperando {}s pelo limite do site de trade…',
   'Could be:': 'Pode ser:', 'No unique found for this base.': 'Nenhum único achado para esta base.', 'No similar item for sale': 'Nenhum item parecido à venda', '{} each': '{} cada um',
+  'Price unknown': 'Preço incerto', 'Only 1 similar item for sale, asking {}. One ad alone does not tell the value.': 'Só 1 item parecido à venda, pedindo {}. Um anúncio sozinho não diz quanto vale.',
+  'Only {} similar items for sale, asking about {}. Too few to tell the value.': 'Só {} itens parecidos à venda, pedindo cerca de {}. É pouco para dizer quanto vale.', 'Items a little worse sell from {}.': 'Itens um pouco piores saem por volta de {}.',
+  '1 similar on trade': '1 parecido no trade', 'any base of the same type': 'qualquer base do mesmo tipo', 'Same base: ': 'Mesma base: ', 'Check the price': 'Conferir o preço',
+  'Too few similar items to know the price. Open it on the trade site and compare before selling or throwing it away.': 'Há poucos itens parecidos para saber o preço. Abra no site de trade e compare antes de vender ou jogar fora.',
   '{} similar on trade': '{} parecidos no trade', 'asking {}': 'pedem {}', 'asking {} to {}': 'pedem de {} a {}', 'loose search': 'busca mais solta', 'includes in-person sellers': 'inclui vendedores que só vendem pessoalmente',
   '{}% in 7 days': '{}% em 7 dias', 'typical price, ignores the rolls': 'preço típico, não olha os valores sorteados',
   'Search filters': 'Filtros da busca', 'Use this filter': 'Usar este filtro', 'Search again': 'Buscar de novo', 'Searching…': 'Buscando…', 'Open on trade site': 'Abrir no site de trade', 'Item level': 'Nível do item', 'Physical DPS': 'DPS físico', 'Elemental DPS': 'DPS elemental',

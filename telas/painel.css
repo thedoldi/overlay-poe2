@@ -27,7 +27,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; } h2 small { display: block; 
 h2.Rare { color: #f3e36b; } h2.Unique { color: #d8803f; } h2.Magic { color: #9a9aff; } h2.Currency { color: #cdbd97; }
 h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--fraco); }
 p { margin: 4px 0; } .fraco { color: var(--fraco); } .bom { color: var(--bom); } .ruim { color: var(--ruim); }
-.preco { font-family: var(--numero); font-size: 26px; font-weight: 700; color: var(--ouro); margin: 6px 0 0; line-height: 1.2; }
+.preco { font-family: var(--numero); font-size: 26px; font-weight: 700; color: var(--ouro); margin: 6px 0 0; line-height: 1.2; } .preco.duvida { color: var(--fraco); }
 .lugar { border: 1px solid var(--linha); border-radius: 4px; padding: 6px 8px; margin-top: 6px; }
 .lugar > div:first-child > * { white-space: nowrap; } .lugar > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
 .grande { font-family: var(--numero); font-size: 17px; font-weight: 700; }

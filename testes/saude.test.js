@@ -34,6 +34,10 @@ test('qualidade: maior ganho primeiro, total e custo máximo', () => {
   assert.deepEqual(q.total, { dps: 4, es: 14, ehp: 3 });
   assert.equal(q.div.toFixed(3), '0.230');
 });
+test('veredito: pedido alto de um anúncio só manda conferir, não vender', () => {
+  const l = [{ lugar: 'Weapon 1', dps: -76, ehp: 0, faltam: [] }], v = (preco) => julgar({ equipamento: true, lugares: l, venderDe: 5, preco }).palavra;
+  assert.deepEqual([v({ ex: null, fraca: true, exPedido: 71 }), v({ ex: 1, fraca: true, exPedido: 71 }), v({ ex: 1, fraca: true, exPedido: 2 }), v({ ex: 8, fraca: true, exPedido: 71 })], ['conferir', 'conferir', 'ignorar', 'vender']);
+});
 test('veredito: usar, guardar, vender e deixar', () => {
   const l = [{ lugar: 'Gloves', dps: 6, ehp: 0, faltam: [] }], j = (x) => julgar({ equipamento: true, lugares: l, preco: { ex: 1 }, ...x });
   assert.equal(j().palavra, 'usar');
