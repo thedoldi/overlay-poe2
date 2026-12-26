@@ -102,9 +102,15 @@ function criar({ dados, arquivoProgresso, marcas }) {
     let mudou = false;
     const outraIlha = (x) => a.ilha && x.ilha && x.ilha !== a.ilha; // as ilhas do Ato 4 são feitas em qualquer ordem: estar numa não diz nada das outras
     for (const x of areas.slice(0, areas.indexOf(a))) if (!outraIlha(x) && !x.opcional && !x.cidade && !x.premio) {
-      if (!provas()[x.id]) { provas()[x.id] = a.id; mudou = true; }
-      if (feitas()[x.id] === undefined) { feitas()[x.id] = true; mudou = true; }
+      if (!provas()[x.id]) { provas()[x.id] = a.id; desmarcadas.delete(`${estado.personagem} ${x.id}`); mudou = true; } // desmarcada antes de haver prova: agora há
     }
+    if (mudou) salvar();
+    marcarProvadas();
+  }
+  // tudo o que tem prova fica marcado, mesmo o que um dia foi desmarcado. Só não insiste no que você desmarcou, já com a prova, desde que o overlay abriu
+  function marcarProvadas() {
+    let mudou = false;
+    for (const id of Object.keys(provas())) if (provada(id) && !feitas()[id] && !desmarcadas.has(`${estado.personagem} ${id}`)) { feitas()[id] = true; mudou = true; }
     if (mudou) salvar();
   }
   // o de agora é de outra pessoa, ou não se sabe e há um que é seu com certeza: troca pelo seu que subiu por último
@@ -148,7 +154,7 @@ function criar({ dados, arquivoProgresso, marcas }) {
   // ícones da tela de passivas: marca e desmarca. Uma área com vários ícones (as 3 tatuagens) só fica feita com todos.
   // sozinho = veio da build, sem você pedir: aí não marca de novo o que você desmarcou
   function passivas(icones, pontos, sozinho = false) {
-    const feito = (id) => { provas()[id] = 'arvore'; if (!sozinho || feitas()[id] !== false) feitas()[id] = true; };
+    const feito = (id) => { provas()[id] = 'arvore'; if (!sozinho || !desmarcadas.has(`${estado.personagem} ${id}`)) feitas()[id] = true; };
     const porArea = new Map();
     for (const i of icones) { if (!porArea.has(i.area)) porArea.set(i.area, []); porArea.get(i.area).push(i); }
     const r = { feitas: 0, faltam: [], semVer: [] };
@@ -167,6 +173,8 @@ function criar({ dados, arquivoProgresso, marcas }) {
       if (!sozinho) feitas()._pontos = { tem: pontos, em: Date.now(), marcadas: marcadasDePontos().map((a) => a.id) };
       r.pontos = { tem: pontos, de: daSoma.length * 2 };
     }
+    // a recompensa de uma área da história prova que as obrigatórias de antes estão feitas
+    const ultima = areas.findLast((a) => provas()[a.id] === 'arvore' && !a.opcional && !a.id.startsWith('X_')); if (ultima) marcarAnteriores(ultima);
     r.faltam.sort((x, y) => areas.indexOf(achar(x.id)) - areas.indexOf(achar(y.id)));
     salvar();
     return r;
@@ -194,6 +202,7 @@ function criar({ dados, arquivoProgresso, marcas }) {
       salvar();
     },
     ver() {
+      marcarProvadas(); // o personagem pode ter sido reconhecido só depois das áreas
       const atual = achar(estado.atual), ato = atual ? atual.ato : Math.max(1, ...areas.filter((a) => a.ato && feitas()[a.id]).map((a) => a.ato)), i = areas.indexOf(atual);
       // porcentagem de cada ato: história e recompensas permanentes; área opcional sem prêmio não conta
       const atos = dados.atos.map(({ ato: n }) => {

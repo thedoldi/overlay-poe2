@@ -60,7 +60,7 @@ test('campanha: desmarcar uma quest já feita avisa, e ela continua desmarcada',
   c.passivas(licao, null, true); assert.deepEqual(ver('G4_3_1'), [true, null]);
   c.marcar('G4_3_1'); assert.deepEqual(ver('G4_3_1'), [false, { tipo: 'arvore' }]);
   c.passivas(licao, null, true); assert.equal(ver('G4_3_1')[0], false); // a build não desfaz o seu clique
-  assert.deepEqual(criar({ dados, arquivoProgresso }).ver().atos[3].lista.find((a) => a.id === 'G4_3_1').prova, { tipo: 'arvore' });
+  assert.equal(criar({ dados, arquivoProgresso }).ver().atos[3].lista.find((a) => a.id === 'G4_3_1').feita, true); // ao abrir de novo, o que tem prova volta marcado
   c.passivas(licao, null); assert.equal(ver('G4_3_1')[0], true); // o botão de conferir marca de novo
   c.passivas([{ ...licao[0], tem: false }], null); assert.deepEqual(ver('G4_3_1'), [false, { tipo: 'negada' }]);
   c.marcar('X_beast'); c.marcar('X_beast'); assert.deepEqual(ver('X_beast'), [false, { tipo: 'marcada' }]);
@@ -118,4 +118,22 @@ test('campanha: soma que não fecha só acusa quest quando não há dúvida de q
   const vermelhas = () => c.ver().atos.flatMap((a) => a.lista).filter((a) => a.prova?.tipo === 'contra').map((a) => a.id);
   c.evento({ area: 'G5_6' }); for (const id of ['G1_11', 'G1_13_1', 'G2_4_1', 'G5_6']) c.marcar(id);
   c.passivas([], 6); assert.deepEqual(vermelhas(), []); // falta uma de quatro: não dá para saber qual, o quadro dos pontos avisa
+});
+
+test('campanha: o que ficou desmarcado antes de haver prova é marcado sozinho quando você passa dele', () => {
+  const arquivoProgresso = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json'), quem = 'Fulano (Stormweaver)';
+  // como ficava gravado: marcou e desmarcou o Ato 5 antes de chegar nele, e depois passou por lá
+  fs.writeFileSync(arquivoProgresso, JSON.stringify({ [quem]: { G5_1: false, G5_2: false, G5_5: false, G5_14: false, _provas: { G5_1: 'G5_2', G5_2: 'G5_3_1', G5_5: 'G5_7' }, _longe: 'G5_7' } }));
+  const c = criar({ dados, arquivoProgresso }), feita = (id) => c.ver().atos[4].lista.find((a) => a.id === id).feita;
+  c.evento({ area: 'G5_town' }); c.evento({ nivel: 58, personagem: quem }); // o personagem só aparece depois da área
+  assert.deepEqual(['G5_1', 'G5_2', 'G5_5', 'G5_7', 'G5_14'].map(feita), [true, true, true, false, false]);
+  assert.equal(feita('G5_8_2'), false); assert.equal(feita('G5_6'), false); // as opcionais com prêmio esperam você ou a leitura da árvore
+  c.marcar('G5_7'); c.marcar('G5_7'); c.evento({ area: 'G5_8_1' }); assert.equal(feita('G5_7'), true);
+  c.marcar('G5_7'); c.evento({ area: 'G5_9' }); assert.equal(feita('G5_7'), false); // desmarcada já com a prova: respeita até fechar o overlay
+});
+test('campanha: a recompensa lida na árvore marca a história de antes, sem marcar as outras recompensas', () => {
+  const c = criar({ dados, arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
+  c.passivas([{ area: 'G5_3_1', nome: 'Cisterns', tem: true }], null);
+  const { atos } = c.ver(), f = (n, id) => atos[n - 1].lista.find((a) => a.id === id).feita;
+  assert.deepEqual([f(5, 'G5_1'), f(5, 'G5_2'), f(5, 'G5_3_1'), f(5, 'G5_5'), f(1, 'G1_1'), f(1, 'G1_2')], [true, true, true, false, true, false]);
 });
