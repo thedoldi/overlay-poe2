@@ -12,6 +12,8 @@ Overlay grátis para Path of Exile 2: preço dos itens, quanto cada item muda a 
 
 Quando sai uma versão nova, o overlay avisa. Ele só instala se você clicar.
 
+**Primeira vez?** Siga o [guia passo a passo](https://github.com/thedoldi/overlay-poe2/tree/main/guia), com imagens: instalar o Path of Building, importar o personagem, usar cada tela e craftar um anel. Para ter tudo separado em abas, baixe o [guia em HTML](https://github.com/thedoldi/overlay-poe2/blob/main/guia/index.html) e abra no navegador.
+
 **English:** free Path of Exile 2 overlay with item prices, build gains calculated by Path of Building, passive tree advice and a campaign guide. Download `Overlay-POE2-….zip` from the [latest release](https://github.com/thedoldi/overlay-poe2/releases/latest), extract it and open `My PoE2 Overlay.exe`. The language is the first option in Settings. The zip has a read-me in English. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
 ## Sobre
@@ -98,6 +100,7 @@ Uma busca traz dezenas de itens; *Ler mais* lê os próximos sem gastar outra bu
 | tradução dos itens do jogo em português | `nucleo/portugues.js`; o dicionário é refeito com `ferramentas/gerar-pt.js` |
 | leitura do inventário por imagem | `nucleo/grade.js`, e os números em `nucleo/digitos.js` |
 | guia dos atos | `dados/campanha.json` |
+| guia de uso para iniciantes | `guia/README.md`; depois rode `node ferramentas/gerar-guia.js` para refazer o `guia/index.html` |
 | leitura da tela de passivas | `nucleo/passivas.js` e `dados/arvore.json` |
 
 O código fica em `resources\app`. Depois de mudar, feche o overlay (ícone perto do relógio, Sair) e abra de novo.

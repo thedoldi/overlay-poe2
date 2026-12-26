@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Guia de craft de anéis no PoE2</title>
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<style>
+:root{color-scheme:dark;--bg:#2b0f12;--deep:#1d090b;--up:#3d181a;--ink:#f6e8d6;--dim:#d3b5a2;--line:#6b3431;--gold:#f0c667;--fire:#ff7a45;--abyss:#a4e05c;--mod:#a9a6ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",Candara,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.6vw,52px)}h2{font-size:clamp(28px,4vw,38px);margin-bottom:14px}h3{font-size:24px;margin-bottom:10px}
+p{margin:0 0 12px;max-width:68ch}ul,ol{margin:0 0 12px;padding-left:22px;max-width:68ch}li{margin-bottom:6px}
+a{color:var(--gold)}b{font-weight:700}
+.w{max-width:1160px;margin:auto;padding:0 20px}
+section{padding:56px 0}section.d{background:var(--deep)}
+.hero{background:radial-gradient(ellipse at 78% 40%,#7a2a1c 0,#4a1717 38%,var(--bg) 75%);padding:52px 0 44px}
+.hero .w{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:36px;align-items:center}
+.hero svg{display:block;width:min(230px,56%);margin:0 auto -14px}
+.nums{display:flex;flex-wrap:wrap;gap:14px 34px;margin:22px 0}.nums div{font-size:15px;color:var(--dim)}.nums b{display:block;font:400 32px/1.1 Marcellus,serif;color:var(--gold)}
+nav{background:var(--deep);border-block:1px solid var(--line);z-index:5}
+nav .w{display:flex;gap:22px;overflow-x:auto;white-space:nowrap}nav a{flex:none;padding:12px 0;color:var(--ink);text-decoration:none}nav a:hover{color:var(--gold)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+.tip{background:#100606;border:1px solid #8b6a34;text-align:center;padding:0 0 12px;font-size:16px;line-height:1.4}
+.tip header{background:linear-gradient(#4b3714,#2a1d0a);color:#ffe28a;font:400 19px/1.25 Marcellus,serif;padding:8px;margin-bottom:8px}
+.tip.m header{background:linear-gradient(#26285a,#14152f);color:#b9b9ff}
+.tip .q{color:var(--dim);font-size:15px}
+.tip .r{display:grid;grid-template-columns:66px minmax(0,1fr) 34px;padding:2px 10px;color:var(--mod)}
+.tip .r span{color:#b99f8d;font-size:13px;text-align:left;padding-top:2px}.tip .r span:last-child{text-align:right}
+.tip .n{background:#5b2513;color:#ffd9b8}.tip .n.a{background:#2c4313;color:#d9ffa8}
+.tip .e{color:#927567;font-style:normal}
+.tip hr{border:0;border-top:1px solid #54401f;margin:7px 20%}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 40px}
+dl{margin:0}dt{font-weight:700;color:var(--gold)}dd{margin:0 0 12px}
+.step{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);gap:36px;padding:34px 0;border-top:1px solid var(--line);align-items:start}
+.step:first-of-type{border-top:0;padding-top:10px}
+.step h3{font-size:27px}
+.meta{font-size:15px;color:var(--dim);margin-bottom:12px}
+.warn,.out{padding:10px 14px;margin:0 0 12px;max-width:68ch}
+.warn{background:#5b2513}.out{background:var(--up);font-size:16px}
+.out::before{content:"Fora do vídeo";display:inline-block;background:var(--ink);color:#2b0f12;font-size:13px;font-weight:700;padding:0 7px;margin-right:8px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:500;font-size:15px}
+.en{display:block;font-size:14px;color:var(--dim)}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--fire);margin:0}
+label.ck{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+.filt{background:#100606;border:1px solid #8b6a34;padding:14px 16px}.filt div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #3a2018}.filt div:last-child{border:0}.filt b{color:var(--gold);white-space:nowrap}.filt p{margin:12px 0 2px;color:var(--dim);font-size:15px}
+footer{background:var(--deep);padding:34px 0;font-size:15px;color:var(--dim)}
+@media(max-width:760px){.hero .w,.step{grid-template-columns:minmax(0,1fr);gap:24px}section{padding:42px 0}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:8em minmax(0,1fr);border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--dim);font-size:15px}.stack td.full{display:block}.stack td.full::before{content:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header class="hero"><div class="w"><div>
+<h1>Como craftar um anel com 47% de raridade</h1>
+<p style="margin-top:18px;font-size:19px">Você compra um anel azul que já tem dois mods ótimos e preenche os outros quatro espaços, um de cada vez, usando itens que empurram a sorte para o seu lado.</p>
+<div class="nums"><div><b>8 passos</b>na ordem do vídeo</div><div><b>6 mods</b>3 prefixos e 3 sufixos</div><div><b>4 com sorte</b>passos 4, 5, 6 e 8</div></div>
+<p>Baseado no vídeo do <a href="https://www.youtube.com/watch?v=b5S_XVbwIco">ChibaTTV</a>, de 18/12/2026, versão 1.0, liga Conquerors of Wraeclast. O que não veio do vídeo está marcado como “Fora do vídeo”.</p>
+</div><div>
+<svg viewBox="0 0 240 200" role="img" aria-label="Anel de ouro com pedra de fogo"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe9a6"/><stop offset=".45" stop-color="#c98d2c"/><stop offset="1" stop-color="#6d3f12"/></linearGradient><radialGradient id="f"><stop stop-color="#fff0b0"/><stop offset=".4" stop-color="#ff8a3d"/><stop offset="1" stop-color="#b3220f"/></radialGradient><radialGradient id="h"><stop stop-color="#ff8a3d" stop-opacity=".6"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient></defs>
+<circle cx="120" cy="52" r="52" fill="url(#h)"/><ellipse cx="120" cy="124" rx="70" ry="60" fill="none" stroke="#4d2a0d" stroke-width="25"/><ellipse cx="120" cy="122" rx="70" ry="60" fill="none" stroke="url(#g)" stroke-width="20"/><ellipse cx="120" cy="122" rx="63" ry="53" fill="none" stroke="#7a4a16" stroke-width="3"/><path d="M84 70 96 42h48l12 28-18 12h-36z" fill="url(#g)" stroke="#4d2a0d" stroke-width="2"/><path d="M120 24 142 46 120 76 98 46z" fill="url(#f)" stroke="#5c1608" stroke-width="2"/><path d="M98 46h44M120 24l-8 22 8 30 8-30z" fill="none" stroke="#ffe0a0" stroke-opacity=".6"/></svg>
+<div data-tip="8"></div></div></div></header>
+
+<nav aria-label="Seções"><div class="w"><a href="#basico">O básico</a><a href="#base">Escolher a base</a><a href="#compras">Materiais</a><a href="#passos">Passo a passo</a><a href="#conserto">Veio mod ruim</a><a href="#catalisadores">Catalisadores</a><a href="#outros">Outros anéis</a><a href="#pronto">Anel pronto</a><a href="#erros">Erros caros</a></div></nav>
+
+<section id="basico"><div class="w"><h2>Entenda isto antes de gastar</h2>
+<div class="g2"><dl>
+<dt>Prefixo e sufixo</dt><dd>Um anel raro (amarelo) tem até 6 mods: 3 prefixos e 3 sufixos. Dano costuma ser prefixo e resistência é sufixo. Segure Alt sobre o item para ver qual é qual.</dd>
+<dt>Anel mágico (azul)</dt><dd>Tem no máximo 1 prefixo e 1 sufixo. É por ele que o craft começa.</dd>
+<dt>Implícito</dt><dd>O mod fixo da base, no topo do item. No Gold Ring é raridade, de 6% a 15%.</dd>
+<dt>Tier (T1, T2, T3)</dt><dd>A força do mod. T1 é o melhor.</dd></dl><dl>
+<dt>Item level</dt><dd>O nível do item. Resistência T1 só aparece com item level 82 ou mais.</dd>
+<dt>Omen (Presságio)</dt><dd>Muda o efeito da próxima moeda que você usar. Clique com o botão direito nele, no inventário, para ativar. Ele some quando faz efeito.</dd>
+<dt>Qualidade de catalisador</dt><dd>Fortalece os mods de um tipo, por exemplo os de fogo. O truque deste guia é gastar essa qualidade para puxar um mod do mesmo tipo.</dd>
+<dt>Desecrate (Profanar)</dt><dd>Usa um osso do Abyss para pôr um mod escondido. Você revela no Well of Souls e escolhe 1 entre 3 opções.</dd></dl></div>
+<p class="out">Definições de regras gerais do jogo, que o vídeo assume que você já conhece.</p></div></section>
+
+<section id="base" class="d"><div class="w"><h2>Escolha a base pelo que você quer do anel</h2>
+<div class="g2"><div><h3>Gold Ring</h3><p>Anel de Ouro. Dá raridade no implícito. É a base mais cara, e é a do vídeo. Escolha se você quer achar mais itens ou vender o anel.</p></div><div><h3>Prismatic Ring</h3><p>Anel Prismático. Dá resistência a todos os elementos. Bem mais barato. Escolha se raridade não importa para você.</p></div></div>
+<h3 style="margin-top:22px">O filtro no site de trade</h3>
+<div class="g2"><div class="filt"><div><span>Nome do item</span><b>Gold Ring</b></div><div><span>Item Rarity</span><b>Magic</b></div><p>Stat Filters</p><div><span>(pseudo) +#% total Elemental Resistance</span><b>mín. 41</b></div><p>Add Stat Group, tipo Count, mínimo 1</p><div><span>Adds # to # Fire Damage to Attacks</span><b>mín. 30</b></div><div><span>Adds # to # Physical Damage to Attacks</span><b>mín. 20</b></div></div>
+<div><p>O grupo <b>Count</b> com mínimo 1 significa “tem que ter pelo menos um destes”. Assim você acha anéis com fogo <b>ou</b> físico na mesma busca.</p><p><b>Ficou caro? Baixe nesta ordem:</b></p><ol><li>Resistência de 41 para <b>36</b> (começo do T2). No vídeo, o preço caiu pela metade.</li><li>Dano de fogo de 30 para <b>28</b> (T2). Baixe o físico também.</li><li>Troque para <b>Prismatic Ring</b>. É a opção mais barata do vídeo.</li></ol><p>Se a sua build usa outro dano, troque o filtro. Fogo e físico são os que servem para a build dele, de Oil Grenade.</p></div></div>
+<p class="warn" style="margin-top:20px">Confira o <b>item level 82</b> no anel antes de comprar. Dá para exigir isso no filtro, no campo Item Level.</p></div></section>
+
+<section id="compras"><div class="w"><h2>O que você precisa ter</h2><p>Marque o que já tem. A lista fica salva neste navegador.</p>
+<table class="stack"><thead><tr><th>Material</th><th>O que ele faz</th><th>Passo</th></tr></thead><tbody id="tb"></tbody></table>
+<h3 style="margin-top:28px">Onde conseguir</h3>
+<p>O anel base sai do site de trade. O resto se compra na <b>Currency Exchange</b> do jogo: você põe o material que quer de um lado e a moeda com que paga do outro.</p>
+<p class="out">A Currency Exchange fica com a Ange, no seu esconderijo, e abre durante a campanha (as fontes divergem entre o fim do Ato 3 e do Ato 4).</p>
+<p style="color:var(--dim)">Para ter uma ideia do tamanho do craft: no vídeo, tudo somou uns 18 divines, em 18/12/2026.</p></div></section>
+
+<section id="passos" class="d"><div class="w"><h2>Passo a passo</h2><p>Ao lado de cada passo está o anel como ficou no vídeo. A linha destacada é o que mudou.</p><div id="st"></div></div></section>
+
+<section id="conserto"><div class="w"><h2>Veio um mod ruim? Dá para trocar só ele</h2>
+<p>Se o resto do anel ficou bom, use um ouro de forja. Você escolhe o mod ruim e ele vira outro mod aleatório, <b>fraturado</b>, ou seja, preso no anel para sempre.</p>
+<div class="g2"><div><h3>Auric Gold</h3><p>Ouro Áurico. O mod novo tem nível mínimo 35.</p></div><div><h3>Eternal Gold</h3><p>Ouro Eterno, mais caro. Nível mínimo 50, então corta mais tiers fracos. Use quando o anel já vale muito.</p></div></div>
+<p><b>O que “nível mínimo 50” faz:</b> tira do sorteio os tiers abaixo do nível 50. Mas nenhum tipo de mod some por completo. Se até o melhor tier de um mod fica abaixo de 50, como a raridade, ele ainda pode vir, e vem só no tier máximo. O Perfect Exalted Orb segue a mesma regra.</p>
+<p class="out">O ouro só põe a marca. Para a troca acontecer, leve o anel ao Reforging Bench (Ato 3, ou no esconderijo). Depois que um mod vira fraturado, o anel não aceita outra marca. Se quiser trocar dois mods, marque os dois antes de reforjar.</p>
+<p>No vídeo ele não usou. A evasão T3 servia para a build dele, e o mod novo poderia vir pior.</p></div></section>
+
+<section id="catalisadores" class="d"><div class="w"><h2>Qual catalisador puxa qual mod</h2><p>O truque serve para qualquer anel. Troque o catalisador pelo tipo do mod que você procura.</p>
+<table class="stack"><thead><tr><th>Catalisador</th><th>Puxa mods de</th></tr></thead><tbody id="ct"></tbody></table>
+<p style="margin-top:18px"><b>Cuidado com o de ataque.</b> O Reaver também puxa dano de raio e de gelo, não só físico. Por isso ele preferiu insistir no fogo. Se o seu anel já veio com dano físico, use o de fogo para buscar o dano de fogo que falta.</p>
+<p class="out">O vídeo mostra só os de fogo e ataque. Os demais vêm da tabela do dving.net. Um catalisador de outro tipo apaga a qualidade anterior.</p></div></section>
+
+<section id="outros"><div class="w"><h2>A mesma receita para qualquer anel</h2>
+<ol><li>Compre um anel <b>azul</b>, item level 82, com 1 prefixo e 1 sufixo que você quer.</li><li>Use uma <b>essência</b> para virar raro com um mod garantido.</li><li>Ponha 20% de qualidade do <b>tipo de mod</b> que você busca.</li><li>Ative o Omen of Catalysing, mais o omen do lado se os dois lados estiverem abertos, e use o Perfect Exalted. Repita até sobrar <b>um espaço</b>.</li><li>Preencha o último espaço com <b>Desecrate</b>, porque ele deixa você escolher entre 3 opções.</li><li>Termine com a qualidade final e o implícito.</li></ol>
+<p class="out">Para forçar o prefixo em vez do sufixo, o omen é o Omen of Sinistral Exaltation (Presságio da Exaltação Canhota). O vídeo não precisou dele. Esta receita é um resumo meu dos passos do vídeo.</p></div></section>
+
+<section id="pronto" class="d"><div class="w"><h2>Anel pronto: usar ou vender</h2><div class="g2"><div><h3>Usar: dobre o anel</h3><p>O <b>Kalandra's Touch</b> (Toque de Kalandra) é um anel único que copia o anel do outro dedo. Você faz um anel bom e ele vale por dois. Sai mais barato que craftar o segundo.</p></div><div><h3>Vender: compare antes</h3><p>Busque a mesma base e marque só o que importa: resistência total, raridade dos mods e dano de fogo. Não marque o implícito. No vídeo, os parecidos estavam anunciados por 65 e 150 divines, mas ele não mostra a venda.</p></div></div></div></section>
+
+<section id="erros"><div class="w"><h2>Erros que custam caro</h2><ul>
+<li><b>Usar o Exalted sem ativar os omens.</b> O orbe funciona do mesmo jeito, só que sem a ajuda. Olhe se eles estão ativos antes de clicar.</li>
+<li><b>Esquecer a qualidade.</b> O Omen of Catalysing gasta a qualidade do anel. Aplique catalisadores de novo antes de cada uso.</li>
+<li><b>Esquecer o Dextral com os dois lados abertos.</b> O mod pode cair no prefixo e atrapalhar o plano.</li>
+<li><b>Usar o Divine sem o Omen of the Blessed.</b> Ele sorteia de novo os valores de todos os mods, inclusive os que já estavam ótimos.</li>
+<li><b>Achar que 20% de qualidade garante o mod.</b> Aumenta a chance. No vídeo deu certo no sufixo e errou no prefixo.</li></ul>
+<p class="out">Se este é seu primeiro craft, treine a sequência num anel barato, com catalisadores e Exalted comuns. Só gaste divines quando ativar omen e ler prefixo e sufixo já for automático.</p></div></section>
+
+<footer><div class="w"><p>Vídeo original: <a href="https://www.youtube.com/watch?v=b5S_XVbwIco">Como craftar anéis no PoE2, ChibaTTV</a>. Ele também tem um <a href="https://youtu.be/Hd14gu4PAvY">guia básico de craft</a>.</p><p>Regras conferidas em <a href="https://poe2db.tw/us/Omen_of_Catalysing_Exaltation">poe2db.tw</a>, <a href="https://dving.net/guides/poe-2-catalysts-guide">dving.net</a>, <a href="https://conquestcapped.com/guides/path-of-exile-2/desecration-crafting/">conquestcapped.com</a>, <a href="https://www.vhpg.com/poe-2-eternal-gold/">vhpg.com</a> e <a href="https://maxroll.gg/poe2/resources/reforging-bench-guide">maxroll.gg</a>.</p></div></footer>
+
+<script>{
+const $=i=>document.getElementById(i);
+const M={fire:['Prefixo','Adiciona 29 a 44 de dano de fogo aos ataques','T1'],ev:['Prefixo','+156 de evasão','T3'],rp:['Prefixo','17% de raridade de itens','T1'],li:['Sufixo','+45% resistência a raio','T1'],fr:['Sufixo','+43% resistência a fogo','T1'],rs:['Sufixo','16% de raridade de itens','T1']};
+// [implícito, qualidade, mods, destaque]
+const S={1:[8,0,['fire','li'],[]],2:[8,0,['fire','li','rs'],['rs']],3:[8,20,['fire','li','rs'],['q']],4:[8,0,['fire','li','fr','rs'],['fr']],5:[8,0,['fire','ev','li','fr','rs'],['ev']],6:[8,0,['fire','ev','rp','li','fr','rs'],['rp']],7:[8,20,['fire','ev','rp','li','fr','rs'],['q']],8:[14,20,['fire','ev','rp','li','fr','rs'],['i']]};
+const row=(a,c='')=>`<div class="r ${c}"><span>${a[0]}</span>${a[1]}<span>${a[2]}</span></div>`;
+const tip=(n,hl=true)=>{const[i,q,m,h]=S[n],on=k=>hl&&h.includes(k)?(k==='rp'?'n a':'n'):'';
+const free=t=>3-m.filter(k=>M[k][0]===t).length;
+const e=n>1&&m.length<6?`<div class="r e"><span></span>livres: ${free('Prefixo')} prefixo${free('Prefixo')===1?'':'s'}, ${free('Sufixo')} sufixo${free('Sufixo')===1?'':'s'}<span></span></div>`:'';
+return `<div class="tip ${n==1?'m':''}"><header>Gold Ring</header><div class="q">Item level 82</div>${q?`<div class="q ${on('q')}">Qualidade (mods de fogo): +20%</div>`:''}<hr>${row(['Implícito',i+'% de raridade de itens',''],on('i'))}<hr>${m.map(k=>row(M[k],on(k))).join('')}${e}</div>`};
+document.querySelectorAll('[data-tip]').forEach(e=>e.innerHTML=tip(+e.dataset.tip,false));
+const T=[
+['Compre o anel mágico','Site de trade',133,`<ol><li>Faça a busca do filtro acima.</li><li>Escolha um anel com <b>dano no prefixo</b> e <b>uma resistência no sufixo</b>, os dois T1 se o bolso deixar.</li><li>Confirme que ele é azul e item level 82.</li></ol><p>Se nenhum servir, afrouxe o filtro na ordem indicada em <a href="#base">Escolher a base</a>.</p>`],
+['Transforme em raro com a essência','Greater Essence of Opulence (Essência de Opulência Superior)',146,`<p>Clique com o botão direito na essência e depois no anel. Ele vira amarelo e ganha raridade de 15% a 18% no sufixo. <b>Este passo é garantido.</b></p><p>Daqui você pode fazer o Desecrate já ou no final. Ele deixa para o final, para usar antes o truque do catalisador.</p>`],
+['Suba a qualidade de fogo para 20%',"16 Xoph's Catalyst (Catalisador de Xoph)",177,`<p>Use os catalisadores no anel até marcar 20%. Foram 16 no vídeo. Compre uns 20 por rodada para ter folga.</p><p>O objetivo ainda não é fortalecer o anel. Essa qualidade será gasta no próximo passo.</p>`],
+['Feche o último sufixo','Omen of Catalysing Exaltation, Omen of Dextral Exaltation e Perfect Exalted Orb',203,`<ol><li>Ative o <b>Omen of Catalysing Exaltation</b> (Presságio da Exaltação Catalisadora). Ele gasta a qualidade e aumenta a chance de mod de fogo.</li><li>Ative o <b>Omen of Dextral Exaltation</b> (Presságio da Exaltação Destra). Ele obriga o mod a cair no sufixo.</li><li>Use o <b>Perfect Exalted Orb</b> (Orbe Exaltado Perfeito) no anel.</li></ol><p>Você quer resistência a fogo ou a todos os elementos. No vídeo veio fogo T1, 43%.</p><p class="warn">Depende de sorte. A chance é maior, mas pode vir outra coisa.</p>`],
+['Tente um segundo prefixo',"Mais 16 Xoph's Catalyst, 1 Omen of Catalysing e 1 Perfect Exalted Orb",299,`<ol><li>Suba a qualidade de fogo para 20% de novo.</li><li>Ative só o <b>Omen of Catalysing Exaltation</b>.</li><li>Use o Perfect Exalted Orb.</li></ol><p>Não precisa de omen de lado: os 3 sufixos estão cheios, então o mod só pode cair no prefixo. O alvo aqui era % de dano de fogo.</p><p class="warn">Depende de sorte. No vídeo errou o alvo e veio evasão T3, que ele aceitou porque a build dele converte evasão em armadura.</p>`],
+['Preencha o último prefixo com Desecrate','Ancient Collarbone (Clavícula Antiga) e Omen of Abyssal Echoes (Presságio dos Ecos Abissais)',352,`<ol><li>Use a <b>Ancient Collarbone</b> no anel. Só resta um prefixo, então o mod escondido cai nele. O nível mínimo dele é 40.</li><li>Ative o <b>Omen of Abyssal Echoes</b>, que deixa você sortear as opções mais uma vez.</li><li>Vá ao <b>Well of Souls</b>, coloque o anel e revele.</li><li>Não gostou das 3 opções? Aperte o botão de sortear de novo, ao lado de Confirm.</li><li>Escolha uma e confirme.</li></ol><p>As opções no vídeo eram 17% de raridade, efeito de Remnants e dano físico. Ele pegou a raridade: quem compra Gold Ring quer raridade.</p><p>O Echoes é opcional. Vale quando o anel já está muito bom, como aqui.</p><p class="out">O Well of Souls abre no Ato 2, por Mastodon Badlands e Lightless Passage, e aparece também no Atlas. Um anel só pode ser profanado uma vez enquanto tiver o mod de Desecrate.</p>`],
+['Ponha a qualidade de fogo definitiva',"Mais 16 Xoph's Catalyst",541,`<p>Agora a qualidade fica no anel. Ela fortalece o dano de fogo e a resistência a fogo.</p><p>Se algum mod ficou ruim, <a href="#conserto">conserte</a> antes deste passo.</p>`],
+['Melhore só o implícito','Omen of the Blessed (Presságio dos Abençoados) e Divine Orb (Orbe Divino)',674,`<ol><li>Ative o <b>Omen of the Blessed</b>.</li><li>Use um <b>Divine Orb</b>. Com o omen, ele sorteia de novo apenas o implícito.</li></ol><p>No vídeo foi de 8% para 14%, e o máximo é 15%. Ele comprou 3 omens por precaução e acertou no primeiro.</p><p><b>Conta final de raridade:</b> 14 + 17 + 16 = 47%.</p><p class="warn">Também é sorteio, e pode cair num valor menor. Pare quando estiver bom.</p>`]];
+$('st').innerHTML=T.map(([t,i,s,b],k)=>`<div class="step" id="passo-${k+1}"><div><h3>${k+1}. ${t}</h3><div class="meta">Você usa: ${i}<br><a href="https://www.youtube.com/watch?v=b5S_XVbwIco&t=${s}s">Ver no vídeo, ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}</a></div>${b}</div><div>${tip(k+1)}</div></div>`).join('');
+const L=[['1 Gold Ring mágico, item level 82','Anel de Ouro','A base: já vem com um dano e uma resistência','1'],
+['1 Greater Essence of Opulence','Essência de Opulência Superior','Deixa o anel raro e põe raridade no sufixo','2'],
+["48 Xoph's Catalyst",'Catalisador de Xoph','Qualidade de fogo, 16 por vez, três vezes','3, 5 e 7'],
+['2 Omen of Catalysing Exaltation','Presságio da Exaltação Catalisadora','Gasta a qualidade para puxar mod de fogo','4 e 5'],
+['1 Omen of Dextral Exaltation','Presságio da Exaltação Destra','Obriga o mod a cair no sufixo','4'],
+['2 Perfect Exalted Orb','Orbe Exaltado Perfeito','Põe um mod novo, de nível 50 ou mais','4 e 5'],
+['1 Ancient Collarbone','Clavícula Antiga','Põe o mod escondido do Desecrate','6'],
+['1 Omen of Abyssal Echoes','Presságio dos Ecos Abissais','Deixa sortear as 3 opções de novo','6'],
+['1 Omen of the Blessed','Presságio dos Abençoados','Faz o Divine mexer só no implícito','8'],
+['1 Divine Orb','Orbe Divino','Sorteia de novo o valor do implícito','8']];
+const K='guia-aneis-v1';let C=[];try{C=JSON.parse(localStorage.getItem(K))||[]}catch{}
+$('tb').innerHTML=L.map((l,i)=>`<tr><td class="full"><label class="ck"><input type="checkbox" id="ck${i}"${C[i]?' checked':''}><span><b>${l[0]}</b><span class="en">${l[1]}</span></span></label></td><td data-l="O que ele faz">${l[2]}</td><td data-l="Passo">${l[3]}</td></tr>`).join('');
+$('tb').addEventListener('change',()=>{try{localStorage.setItem(K,JSON.stringify(L.map((_,i)=>$('ck'+i).checked)))}catch{}});
+$('ct').innerHTML=[["Xoph's",'de Xoph','Fogo: dano, resistência, % de dano'],["Tul's",'de Tul','Gelo'],["Esh's",'de Esh','Raio'],["Uul-Netol's",'de Uul-Netol','Físico'],["Chayula's",'de Chayula','Caos'],['Reaver','Devastador','Ataque (físico, fogo, gelo e raio)'],['Sibilant','Sibilante','Magias'],['Flesh','de Carne','Vida'],['Neural','Neural','Mana'],['Carapace','da Carapaça','Armadura, evasão e escudo de energia'],['Adaptive','Adaptável','Atributos'],['Skittering','Rastejante','Velocidade'],['Necrotic','Necrótico','Lacaios']].map(c=>`<tr><td data-l="Catalisador"><span><b>${c[0]} Catalyst</b>${c[1]?`<span class="en">Catalisador ${c[1]}</span>`:''}</span></td><td data-l="Puxa mods de">${c[2]}</td></tr>`).join('');
+}</script></body></html>
