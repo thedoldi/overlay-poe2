@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('overlay', {
   abrirItem: (id) => ipcRenderer.invoke('abrirItem', id),
   melhoriasBuild: (lugares, regras) => ipcRenderer.invoke('melhoriasBuild', lugares, regras),
   todosOsLugares: (regras) => ipcRenderer.invoke('todosOsLugares', regras),
-  comprarNome: (nome) => ipcRenderer.invoke('comprarNome', nome),
+  copiarNome: (nome) => ipcRenderer.send('copiarNome', nome),
   pararBuild: () => ipcRenderer.send('pararBuild'),
   saude: () => ipcRenderer.invoke('saude'),
   vestir: (lugar, vez) => ipcRenderer.invoke('vestir', lugar, vez),

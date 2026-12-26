@@ -353,21 +353,24 @@ function verTodos(g) {
   if (mel.todos) out.push(verRunasParaComprar());
   return out;
 }
+// runas, orbes e gemas brutas são compradas dentro do jogo, sem falar com vendedor nenhum
+const ondeComprar = () => el('p', { class: 'ouro' }, 'Buy it in the game, not on the trade site: talk to Ange (Kingsmarch, Act 4) or Alva (Ziggurat Encampment, Act 3) and choose Currency Exchange. It also costs a little gold.');
+function copiarNome(nome) { overlay.copiarNome(nome); avisar(`Name copied: ${nome}. Search for it in the Currency Exchange.`); }
 // a mesma runa no mesmo item é uma linha só, com a quantidade
 function verRunasParaComprar() {
   const juntas = new Map();
   for (const x of (bld.saude?.problemas || []).flatMap((p) => p.runas || [])) { if (!(pesoDoGanho(x.da) > 0.5)) continue; const k = `${x.lugar} ${x.runa}`, j = juntas.get(k); if (j) { j.vezes++; j.orbes += +!!x.abrir; } else juntas.set(k, { ...x, vezes: 1, orbes: +!!x.abrir }); }
   if (!juntas.size) return null;
-  const comprar = (nome) => async () => { avisar('Opening the trade site…'); const r = await overlay.comprarNome(nome); if (r.erro) avisar(r.erro); }, [lado, nome] = mel.regras.objetivo === 'vida' ? ['ehp', 'EHP'] : ['dps', 'DPS'];
+  const [lado, nome] = mel.regras.objetivo === 'vida' ? ['ehp', 'EHP'] : ['dps', 'DPS'];
   const lista = [...juntas.values()].sort((a, b) => pesoDoGanho(b.da) - pesoDoGanho(a.da)), orbe = lista.some((x) => x.orbes);
   return [el('h3', {}, 'Runes for your empty sockets'),
     lista.map((x) => el('div', { class: 'resultado' }, el('div', { class: 'lugar achado' },
       el('div', {}, el('span', { class: 'grande bom' }, x.da[lado] ? `${sinal(x.da[lado], 1)}% ${nome}` : `${sinal(x.da.ehp, 1)}% EHP`), el('b', { class: 'ouro' }, curto(x.preco))),
       el('div', {}, el('b', {}, x.lugar), ' ', el('span', { class: 'fraco' }, x.runa)), x.vezes > 1 && el('div', { class: 'fraco' }, `Fits ${x.vezes} sockets. The gain and the price are for each one.`),
       x.texto && el('div', {}, x.texto), x.orbes > 0 && el('div', { class: 'fraco' }, "Needs an Artificer's Orb to open the socket (already in the price).")),
-    el('button', { class: 'abrir', title: 'Open this rune on the trade site', onclick: comprar(x.runa) }, 'Buy'))),
-    orbe && el('button', { class: 'ligacao', onclick: comprar("Artificer's Orb") }, "Buy Artificer's Orb"),
-    el('p', { class: 'fraco' }, 'On the trade site you message the seller. The Currency Exchange in the game also sells runes and orbs; clicking Buy also copies the name.')];
+    el('button', { class: 'abrir', title: 'Copy the name to search for it in the game', onclick: () => copiarNome(x.runa) }, 'Copy name'))),
+    orbe && el('button', { class: 'ligacao', onclick: () => copiarNome("Artificer's Orb") }, "Copy Artificer's Orb"),
+    ondeComprar()];
 }
 // ---------- busca rápida: lugar, objetivo e preço ----------
 const QUERO = { dano: 'Most damage', vida: 'Most survival', ambos: 'Both', es: 'Most Energy Shield', ar: 'Most Armour', ev: 'Most Evasion', vidaMax: 'Most life', resistencias: 'Most resistances' };

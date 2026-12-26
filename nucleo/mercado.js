@@ -44,7 +44,6 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   const limites = {
     busca: new Limite([[5, 10], [15, 60], [30, 300]], { margem: config().busca.margemLimite }),
     anuncios: new Limite([[12, 4], [16, 12], [50, 300]], { margem: config().busca.margemLimite }),
-    cambio: new Limite([[5, 15], [10, 90], [30, 300]], { margem: config().busca.margemLimite }),
   };
   const memoria = new Map(); // chave -> { em, valor (promessa) }
   let taxas = { exalted: 0, chaos: 0 }, divDaMoeda = { divine: 1 }, seq = 0;
@@ -245,13 +244,6 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     const j = await chamarTrade('busca', `${TRADE}/search/poe2/${encodeURIComponent(l)}`, { method: 'POST', body: JSON.stringify(busca) }, aviso);
     return { id: j.id, total: j.total || 0, ids: j.result || [], link: linkDe(l, j.id) };
   }
-  // runas e orbes são vendidos na troca de moedas do site, não na busca de itens: devolve o endereço da página, em exalted
-  async function cambio(nome, aviso) {
-    const l = await liga(), quero = (await doDisco('static')).result.flatMap((c) => c.entries).find((e) => e.text === nome)?.id;
-    const j = quero && await chamarTrade('cambio', `${TRADE}/exchange/poe2/${encodeURIComponent(l)}`, { method: 'POST', body: JSON.stringify({ query: { status: { option: 'online' }, have: ['exalted'], want: [quero] }, sort: { have: 'asc' }, engine: 'new' }) }, aviso);
-    if (!j?.total) throw new Error('Nobody online is selling it on the trade site now. Try the Currency Exchange in the game.');
-    return `${PAGINA.replace('/search/', '/exchange/')}/${encodeURIComponent(l)}/${encodeURIComponent(j.id)}`;
-  }
   async function lerItens(ids, id, aviso) {
     const j = await chamarTrade('anuncios', `${TRADE}/fetch/${ids.join(',')}?query=${encodeURIComponent(id)}&realm=poe2`, {}, aviso);
     return (j.result || []).filter((x) => x?.item && x.listing?.price).map((x) => {
@@ -301,7 +293,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   async function tabelaDe(tipo) { return ((await moedas()).categorias[tipo] || []).slice(0, 40).map((e) => ({ nome: e.nome, preco: texto(e.div), variacao: e.variacao })); }
 
   return {
-    precificar, refazer, procurar, lerItens, linkDaBusca, cambio, buscasRestantes: () => limites.busca.sobra(), ligas, liga, texto, moedas, precoDoNome, nomesConhecidos, tabelaDe, icones: () => doDisco('static'), esquecer: () => memoria.clear(),
+    precificar, refazer, procurar, lerItens, linkDaBusca, buscasRestantes: () => limites.busca.sobra(), ligas, liga, texto, moedas, precoDoNome, nomesConhecidos, tabelaDe, icones: () => doDisco('static'), esquecer: () => memoria.clear(),
     exaltados: (valor, moeda = 'divine') => (moeda === 'exalted' ? valor : (valor / (moeda === 'divine' ? 1 : taxas[moeda] || Infinity)) * (taxas.exalted || 0)), CATEGORIAS: MOEDAS, _testes: { preparar, montarBusca, ajustesCom },
   };
 }

@@ -581,7 +581,7 @@ function ligarPedidos() {
     config.mudar({ melhorias: { moeda, precos, objetivo } });
     return melhorias.procurarTodos({ objetivo, moeda, preco: +precos[moeda] || 0 }, { andou: (p) => mandar('construindo', p), aviso: (s) => mandar('construindo', { espera: s }), parou: () => pararBuild });
   }));
-  ipcMain.handle('comprarNome', (_e, nome) => comErro(async () => { nome = String(nome).slice(0, 80); clipboard.writeText(nome); await shell.openExternal(await mercado.cambio(nome, espera)); return {}; }));
+  ipcMain.on('copiarNome', (_e, nome) => clipboard.writeText(String(nome).slice(0, 80))); // para procurar na troca de moedas do jogo
   ipcMain.on('pararBuild', () => { pararBuild = true; });
   ipcMain.handle('abrirItem', (_e, id) => comErro(async () => { await shell.openExternal(await melhorias.linkDoItem(String(id), espera)); return {}; }));
   ipcMain.handle('mais', () => comErro(() => melhorias.mais(espera)));

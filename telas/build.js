@@ -37,7 +37,7 @@ function verRunas(runas) {
 function verDetalhe(p) {
   const a = p.acao, out = [el('p', { class: 'fraco' }, p.texto)];
   if (p.valores) out.push(el('table', {}, p.valores.map((v) => el('tr', {}, el('td', {}, v.nome), el('td', { class: 'ruim' }, v.falta ? `${n(v.falta)} short` : `${n(v.tem)}% of ${v.alvo}%`)))));
-  if (p.runas?.length) out.push(verRunas(p.runas));
+  if (p.runas?.length) out.push(verRunas(p.runas), ondeComprar());
   if (p.lugares) out.push(el('p', {}, p.lugares.map(T).join(', ')));
   if (p.itens) out.push(el('table', {}, p.itens.map((i) => el('tr', {}, el('td', { class: 'fraco' }, i.lugar), el('td', {}, i.nome, el('small', { class: 'fraco' }, i.nivel ? ` level ${i.nivel}` : '')), el('td', {}, el('button', { class: 'ligacao', onclick: () => { irPara('melhorias', 'lugar'); if (mel.equipados) escolherLugar(i.lugar); else mel.lugar = i.lugar; } }, 'Search'))))));
   if (p.quests) out.push(el('table', {}, p.quests.map((x) => el('tr', {}, el('td', { class: 'fraco' }, `Act ${x.ato}`), el('td', {}, x.nome), el('td', { class: 'bom' }, x.premio)))));
@@ -46,6 +46,7 @@ function verDetalhe(p) {
       p.qualidade.length > 1 && el('p', {}, 'All together: ', el('b', { class: 'bom' }, oQueDa(p.total))),
       p.preco && el('p', { class: 'fraco' }, `Costs ${curto(p.preco)} at most, and nothing if you pick these up while playing. Do this before buying gear.`));
   }
+  if (['gema', 'suportes', 'qualidade'].includes(p.id)) out.push(ondeComprar());
   if (a) out.push(el('div', { class: 'linha-botoes' }, el('button', { class: 'forte', onclick: () => ({ atualizar: () => irPara('build', 'atualizar'), campanha: () => irPara('campanha'), procurar: () => consertar(a) }[a.tipo]()) }, a.tipo === 'atualizar' ? 'Update build' : a.tipo === 'campanha' ? 'Open the campaign guide' : ['Find the cheapest: ', T(a.lugar), ', ', T(a.mod)].map(T).join(''))));
   return el('div', { class: 'detalhe' }, out);
 }
