@@ -229,8 +229,8 @@ async function lerPontosDaArvore(foto) {
   mandar('arvoreLida', {});
 }
 // ---------- seguir uma build ----------
-// O guia fica em guia.json, separado da sua build. Mobalytics e poe.ninja só mostram a build num navegador de verdade: a página abre numa
-// janela à vista, sem login, e o overlay lê os dados que ela já recebeu. Se o site pedir uma verificação, quem responde é você.
+// O guia fica em guia.json, separado da sua build. Mobalytics e poe.ninja só mostram a build num navegador de verdade: a página abre
+// sem login, só com o texto dela, e o overlay lê os dados que ela já recebeu. Se o site pedir uma verificação, a janela aparece e quem responde é você.
 const ARQUIVO_DO_GUIA = path.join(DADOS, 'guia.json');
 let seguido; // { guia, etapa: número ou null = a sugerida }
 function guiaSeguido() {
@@ -243,30 +243,48 @@ function seguir(novo) {
 }
 const paginasDeGuia = new Set(); // as únicas janelas que podem navegar, e só dentro do próprio site
 let janelaDoGuia = null;
+const MEMORIA_MINIMA = 700; // em MB livres; com menos, abrir mais uma página pode derrubar o jogo
 async function lerPagina({ tipo, url }) {
   if (janelaDoGuia && !janelaDoGuia.isDestroyed()) janelaDoGuia.destroy();
-  const t = screen.getPrimaryDisplay().workArea, j = janelaDoGuia = new BrowserWindow({ width: Math.min(900, t.width), height: Math.min(700, t.height), show: false, title: NOME, icon: ICONE, autoHideMenuBar: true, webPreferences: { partition: 'persist:guias', sandbox: true, contextIsolation: true, nodeIntegration: false } });
-  paginasDeGuia.add(j.webContents.id);
-  j.webContents.setAudioMuted(true);
-  j.webContents.session.setPermissionRequestHandler((_w, _p, responder) => responder(false));
-  j.showInactive(); // não tira o jogo da frente
-  try {
-    j.loadURL(url).catch((e) => log(`guia: ${e.message}`)); // um anúncio que falha não impede a leitura
-    const comeco = Date.now(); let avisou = false;
-    while (Date.now() - comeco < 180000) {
-      await dormir(700);
-      if (j.isDestroyed()) throw new Error('You closed the page before I could read it.');
-      const r = await Promise.race([j.webContents.executeJavaScript(guiaMod.NA_PAGINA[tipo]).catch(() => null), dormir(5000)]);
-      if (typeof r === 'string' && r.length < 30e6) return r;
-      if (!avisou && Date.now() - comeco > 12000) { avisou = true; if (!j.isDestroyed()) j.show(); aviso('The page is still loading. If it asks for a check, answer it in that window.'); }
+  const livre = Math.round(os.freemem() / 1048576);
+  if (livre < MEMORIA_MINIMA) throw new Error(`Your PC has only ${livre} MB of free memory, and opening a page now could close the game. Close other programs and click again.`);
+  const t = screen.getPrimaryDisplay().workArea, j = janelaDoGuia = new BrowserWindow({ width: Math.min(520, t.width), height: Math.min(640, t.height), show: false, title: NOME, icon: ICONE, autoHideMenuBar: true, webPreferences: { partition: 'persist:guias', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  const pagina = j.webContents, pedidos = pagina.session.webRequest, comeco = Date.now();
+  let verificando = false, quebrou = null;
+  paginasDeGuia.add(pagina.id);
+  pagina.setAudioMuted(true);
+  pagina.session.setPermissionRequestHandler((_w, _p, responder) => responder(false));
+  // só o que traz os dados da build: sem imagens, vídeo nem anúncios, a página fica leve para abrir junto com o jogo
+  pedidos.onBeforeRequest((d, responder) => responder({ cancel: !guiaMod.podeCarregar(tipo, d, verificando) }));
+  pedidos.onHeadersReceived((d, responder) => {
+    if (d.resourceType === 'mainFrame') {
+      verificando = Object.entries(d.responseHeaders || {}).some(([k, v]) => /^cf-mitigated$/i.test(k) && /challenge/.test(String(v)));
+      if (verificando) { log('guia: o site pediu uma verificação'); setTimeout(() => { if (verificando && !j.isDestroyed() && !j.isVisible()) { aviso('The site asked for a check. Answer it in the window that opened.'); j.show(); } }, 4000); } // muitas passam sozinhas
     }
+    responder({});
+  });
+  pagina.on('render-process-gone', (_e, d) => { quebrou = d.reason; log(`guia: a página quebrou (${d.reason})`); });
+  try {
+    pagina.loadURL(url).catch(() => {}); // o que importa é se os dados chegaram
+    while (Date.now() - comeco < (verificando ? 180000 : 30000)) {
+      await dormir(250);
+      if (j.isDestroyed()) throw new Error('You closed the page before I could read it.');
+      if (quebrou) throw new Error('The page stopped, probably for lack of memory. Close other programs and click again.');
+      const r = await Promise.race([pagina.executeJavaScript(guiaMod.NA_PAGINA[tipo]).catch(() => null), dormir(3000)]);
+      if (typeof r === 'string' && r.length < 30e6) {
+        const mb = app.getAppMetrics().find((x) => x.pid === pagina.getOSProcessId())?.memory.workingSetSize;
+        log(`guia: ${JSON.stringify({ tipo, ms: Date.now() - comeco, livre, pagina: mb && Math.round(mb / 1024) })}`);
+        return r;
+      }
+    }
+    log(`guia: ${tipo} sem resposta, livre ${livre}`);
     throw new Error('I could not read this page. Copy the Path of Building code of the build instead.');
   } finally { if (!j.isDestroyed()) j.destroy(); if (janelaDoGuia === j) janelaDoGuia = null; }
 }
 async function abrirGuia(texto) { // um link ou um código do Path of Building
   const link = guiaMod.tipoDoLink(texto);
   if (link?.erro) throw new Error(link.erro);
-  if (link) aviso('Opening the page to read the build…');
+  if (link) aviso('Reading the build from the page…');
   const lido = link && await lerPagina(link);
   if (link?.tipo === 'mobalytics') return guiaMod.doMobalytics(JSON.parse(lido), link.url);
   const xml = await buscarXml(lido || texto, { fetch: (u) => net.fetch(u, { headers: { 'User-Agent': `MyPoE2Overlay/${app.getVersion()}` } }) }), { classe, ascendencia, etapas } = guiaMod.doPob(xml);
@@ -663,7 +681,7 @@ function ligarPedidos() {
     const texto = String(await clipboard.readText()).trim();
     if (!/^https?:\/\/\S+$/i.test(texto) && !/^[\w+/=\s-]{100,}$/.test(texto)) throw new Error('Copy the link of the build first (Ctrl+C on the address), then click again.');
     lendoGuia = true;
-    try { seguir({ guia: await abrirGuia(texto), etapa: null }); } finally { lendoGuia = false; }
+    try { const guia = await abrirGuia(texto), i = guia.etapas.findIndex((e) => e.id && texto.includes(e.id)); seguir({ guia, etapa: guia.etapas.length > 1 && i >= 0 ? i : null }); } finally { lendoGuia = false; }
     return {};
   }));
   ipcMain.handle('etapaDoGuia', (_e, i) => comErro(() => { const s = guiaSeguido(); if (s) seguir({ ...s, etapa: Number.isInteger(i) && s.guia.etapas[i] ? i : null }); return {}; }));

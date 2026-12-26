@@ -108,7 +108,7 @@ function verGuia() {
     el('div', { class: 'linha-botoes' }, botaoSeguir()), erro,
     el('h3', {}, 'Links that work'),
     el('p', {}, 'A build guide on Mobalytics.'), el('p', {}, 'A character on poe.ninja.'), el('p', {}, 'pobb.in, maxroll.gg/poe2/pob, poe2db.tw/pob, pob.codes and pastebin, or a Path of Building code.'),
-    el('p', { class: 'fraco' }, 'For Mobalytics and poe.ninja a window opens with the page for a few seconds, and closes by itself.'),
+    el('p', { class: 'fraco' }, 'Mobalytics and poe.ninja are read without images, video or ads, to stay light while you play. A window opens only if the site asks for a check.'),
   ];
   const faltam = { arvore: d.arvore ? d.arvore.total - d.arvore.tem + d.ascendencia.total - d.ascendencia.tem : null, gemas: d.gemas.reduce((s, g) => s + !g.tem + g.suportes.filter((x) => x.falta).length, 0), itens: d.itens.filter((x) => !x.tem && !x.pequeno).length };
   return [

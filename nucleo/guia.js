@@ -77,6 +77,14 @@ const NA_PAGINA = {
   })()`,
   ninja: "[...document.querySelectorAll('input')].map((i) => i.value).find((v) => v.length > 1000 && /^eN[\\w+/=-]+$/.test(v)) || null",
 };
+// O que a página pode baixar. No Mobalytics os dados já vêm no próprio documento; o poe.ninja precisa dos programas dele. O resto (imagens, vídeo, anúncios) não entra.
+const SITE = { mobalytics: 'mobalytics.gg', ninja: 'poe.ninja' };
+function podeCarregar(tipo, { resourceType, url }, verificando) {
+  let casa; try { casa = new URL(url).hostname; } catch { return false; }
+  const doSite = casa === SITE[tipo] || casa.endsWith(`.${SITE[tipo]}`);
+  if (verificando && (doSite || casa === 'challenges.cloudflare.com')) return true; // a verificação do site tem de funcionar inteira
+  return doSite && (resourceType === 'mainFrame' || (tipo === 'ninja' && ['script', 'xhr', 'stylesheet'].includes(resourceType)));
+}
 function tipoDoLink(texto) {
   let u; try { u = new URL(String(texto).trim().replace(/^http:/i, 'https:')); } catch { return null; }
   const casa = u.hostname.replace(/^www\./, '');
@@ -96,7 +104,7 @@ function doMobalytics(p, link) {
     const a = v.arvore || {}, e = v.itens || {}, nomes = new Map((v.gemas?.priorityGems || []).map((g) => [g?.gemSlug, g?.name]));
     const lugares = Object.fromEntries([...Object.entries(DO_SITE).map(([k, l]) => [l, item(e[k])]), ['Weapon 1', item(e.mainHand?.set1)], ['Weapon 2', item(e.offHand?.set1)], ['Weapon 1 Swap', item(e.mainHand?.set2)], ['Weapon 2 Swap', item(e.offHand?.set2)]].filter(([, x]) => x));
     return {
-      titulo: linha(p.titulos?.[v.id], 60) || `${i + 1}`, itens: lugares,
+      id: /^[\w-]{8,60}$/.test(v.id) ? v.id : '', titulo: linha(p.titulos?.[v.id], 60) || `${i + 1}`, itens: lugares,
       nos: listaDeIds([...(a.mainTree?.selectedSlugs || []), ...(a.ascendancyTree?.selectedSlugs || [])]), armas: [listaDeIds(a.set1Tree?.selectedSlugs), listaDeIds(a.set2Tree?.selectedSlugs)],
       prioridade: listaDeIds([...(a.mainTree?.priorityList || []), ...(a.ascendancyTree?.priorityList || [])].map((x) => x?.slug)),
       gemas: (v.gemas?.gems || []).filter((g) => g?.activeSkill).slice(0, 40).map((g) => ({ nome: linha(g.activeSkill.name || nomeDoSlug(g.activeSkill.gemSlug), 80), suportes: (g.subSkills || []).filter((s) => s?.gemSlug).slice(0, 10).map((s) => linha(s.name || nomes.get(s.gemSlug) || nomeDoSlug(s.gemSlug), 80)) })),
@@ -192,4 +200,4 @@ function comparar(etapa, minha, { nos, pegos = new Map() }) {
   r.armas = etapa.armas.map((ids, i) => { const l = ids.filter(daArvore), tenho = new Set([...pegos].filter(([, m]) => m === 0 || m === i + 1).map(([id]) => id)); return { ...conta(l, tenho), passos: passosDaArvore(l, new Set([...tenho, ...principal]), nos) }; });
   return r;
 }
-module.exports = { doPob, doMobalytics, tipoDoLink, NA_PAGINA, sugerir, niveisDoTitulo, comparar, passosDaArvore, chaveDaGema };
+module.exports = { doPob, doMobalytics, tipoDoLink, podeCarregar, NA_PAGINA, sugerir, niveisDoTitulo, comparar, passosDaArvore, chaveDaGema };

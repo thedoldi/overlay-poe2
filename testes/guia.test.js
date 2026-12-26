@@ -77,3 +77,10 @@ test('guia: gemas e itens que faltam', () => {
   assert.deepEqual(r.itens.map((i) => [i.lugar, i.tem]), [['Ring 1', false], ['Ring 2', true], ['Belt', false]]); // o único vale no outro dedo
   assert.equal(r.arvore, undefined); // sem o Path of Building, só gemas e itens
 });
+test('guia: a página só baixa o que traz os dados', () => {
+  const pode = (tipo, resourceType, url, v) => G.podeCarregar(tipo, { resourceType, url }, v);
+  assert.equal(pode('mobalytics', 'mainFrame', 'https://mobalytics.gg/poe-2/builds/x'), true);
+  for (const [t, u] of [['script', 'https://mobalytics.gg/a.js'], ['image', 'https://cdn.mobalytics.gg/a.png'], ['script', 'https://anuncio.com/a.js'], ['mainFrame', 'https://outro.com/']]) assert.equal(pode('mobalytics', t, u), false, u);
+  assert.equal(pode('ninja', 'script', 'https://assets.poe.ninja/a.mjs'), true); assert.equal(pode('ninja', 'image', 'https://assets.poe.ninja/a.png'), false); assert.equal(pode('ninja', 'script', 'https://falsopoe.ninja/a.js'), false);
+  assert.equal(pode('mobalytics', 'subFrame', 'https://challenges.cloudflare.com/x'), false); assert.equal(pode('mobalytics', 'subFrame', 'https://challenges.cloudflare.com/x', true), true);
+});
