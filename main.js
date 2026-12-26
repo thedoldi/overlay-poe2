@@ -673,7 +673,7 @@ function iniciar() {
   setTimeout(olharNovidade, 20000);
   setInterval(olharNovidade, 6 * 3600000);
   // o painel abriu e ficou de pé: se acabou de ser atualizado, a versão nova está aprovada
-  const aprovar = () => setTimeout(() => { try { funcionou(DADOS); } catch (e) { log(`versao: ${e.message}`); } }, 5000);
+  const aprovar = () => setTimeout(() => { try { if (funcionou(DADOS)) aviso(`The overlay was updated to version ${app.getVersion()}.`); } catch (e) { log(`versao: ${e.message}`); } }, 5000);
   if (painel.webContents.isLoading()) painel.webContents.once('did-finish-load', aprovar); else aprovar();
   atualizarVisibilidade();
 }

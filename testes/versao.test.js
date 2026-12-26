@@ -30,7 +30,7 @@ test('versão: só avisa; com o clique instala, reinicia e guarda a anterior', a
   assert.equal((await m.v.instalar()).fase, 'instalada'); assert.equal(m.reinicios(), 1);
   assert.deepEqual(m.foto(), { ...arquivos('1.1.0'), 'telas/nova.js': 'n', 'meu.txt': 'meu' });
   assert.equal(fs.readFileSync(path.join(m.dados, 'config.json'), 'utf8'), 'minhas opções');
-  assert.equal(volta.aoAbrir(m.dados, m.raiz), null); volta.funcionou(m.dados);
+  assert.equal(volta.aoAbrir(m.dados, m.raiz), null); assert.equal(volta.funcionou(m.dados), true); assert.equal(volta.funcionou(m.dados), false);
   for (let i = 0; i < 4; i++) assert.equal(volta.aoAbrir(m.dados, m.raiz), null);
   assert.equal(m.foto()['main.js'], 'm1.1.0');
 });

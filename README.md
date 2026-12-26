@@ -101,9 +101,9 @@ Testes: `node --test` (precisa do Node; os do motor pedem as variáveis `POB` e 
 ## Publicar uma versão nova
 
 1. Mude `version` no `package.json` e envie o código para o ramo `main`.
-2. Crie a tag com o mesmo número: `git tag v0.12.1` e `git push origin v0.12.1`.
+2. No GitHub, abra [Actions > Publicar](https://github.com/thedoldi/overlay-poe2/actions/workflows/publicar.yml) e clique em *Run workflow*.
 
-O GitHub roda os testes, monta o zip completo e o pacote do atualizador, e publica os dois (`.github/workflows/publicar.yml`). Os programas instalados avisam em até 6 horas. Se `electron` mudar de número principal no `package.json`, o atualizador pede o download completo.
+O GitHub roda os testes, monta o zip completo e o pacote do atualizador, e publica os dois com a versão do `package.json` (`.github/workflows/publicar.yml`). Os programas instalados avisam em até 6 horas. Se `electron` mudar de número principal no `package.json`, o atualizador pede o download completo.
 
 ## Regras seguidas
 

@@ -36,5 +36,9 @@ function desistir(dados, raiz) { // a versão nova deu erro ao abrir: não preci
   voltar(dados, t); gravar(RECUSADA, t.para);
   return true;
 }
-const funcionou = (dados) => fs.rmSync(lugares(dados).TESTE, { force: true });
+function funcionou(dados) { // devolve se esta é a primeira vez que a versão nova abre
+  const { TESTE } = lugares(dados), era = fs.existsSync(TESTE);
+  fs.rmSync(TESTE, { force: true });
+  return era;
+}
 module.exports = { lugares, gravar, voltar, aoAbrir, desistir, funcionou };

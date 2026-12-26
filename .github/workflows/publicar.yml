@@ -1,8 +1,7 @@
-# Uma tag vX.Y.Z publica a versão: testes, zip completo para Windows e pacote pequeno do atualizador.
+# Actions > Publicar > Run workflow publica a versão do package.json: testes, zip completo para Windows e pacote pequeno do atualizador.
 name: Publicar
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -14,13 +13,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: A tag é a versão do package.json
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Ver o número da versão, que precisa ser novo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> "$GITHUB_ENV"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "::error::A versão $V já foi publicada. Mude o número no package.json."; exit 1; fi
       - name: Testes
         run: node --test --test-force-exit
       - name: Baixar o Electron oficial e conferir
         run: |
-          V=$(node -p "require('./package.json').electron"); Z="electron-v$V-win32-x64.zip"; B="https://github.com/electron/electron/releases/download/v$V"
+          E=$(node -p "require('./package.json').electron"); Z="electron-v$E-win32-x64.zip"; B="https://github.com/electron/electron/releases/download/v$E"
           mkdir -p "$RUNNER_TEMP/electron"; cd "$RUNNER_TEMP/electron"
           curl -fsSLO --retry 3 "$B/$Z"; curl -fsSLO --retry 3 "$B/SHASUMS256.txt"
           grep -F "*$Z" SHASUMS256.txt | sha256sum -c -
@@ -33,5 +36,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          printf '%s\n' "Baixe \`Overlay-POE2-${GITHUB_REF_NAME#v}.zip\`, extraia tudo para uma pasta sua e abra \`My PoE2 Overlay.exe\`. Quem já tem a versão 0.12.0 ou mais nova é avisado dentro do programa." "" "Download \`Overlay-POE2-${GITHUB_REF_NAME#v}.zip\`, extract it all and open \`My PoE2 Overlay.exe\`. From version 0.12.0 on, the program tells you about updates." "" "O arquivo \`overlay-codigo.json.gz\` é usado só pelo atualizador. / \`overlay-codigo.json.gz\` is only for the updater." > notas.md
-          gh release create "$GITHUB_REF_NAME" saida/*.zip saida/overlay-codigo.json.gz --verify-tag --title "Versão ${GITHUB_REF_NAME#v}" --notes-file notas.md
+          printf '%s\n' "Baixe \`Overlay-POE2-$V.zip\`, extraia tudo para uma pasta sua e abra \`My PoE2 Overlay.exe\`. Quem já tem a versão 0.12.0 ou mais nova é avisado dentro do programa." "" "Download \`Overlay-POE2-$V.zip\`, extract it all and open \`My PoE2 Overlay.exe\`. From version 0.12.0 on, the program tells you about updates." "" "O arquivo \`overlay-codigo.json.gz\` é usado só pelo atualizador. / \`overlay-codigo.json.gz\` is only for the updater." > notas.md
+          gh release create "v$V" saida/*.zip saida/overlay-codigo.json.gz --target "$GITHUB_SHA" --latest --title "Versão $V" --notes-file notas.md
