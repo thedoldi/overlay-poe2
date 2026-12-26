@@ -640,7 +640,8 @@ overlay.ouvir('icone', () => mostrarIcone(!est.icone));
 overlay.ouvir('novidade', depois((e) => {
   const antes = est.novidade?.fase; est.novidade = e;
   if (e.fase === antes) return;
-  if (['disponivel', 'completa'].includes(e.fase)) cartao('novidade', e.texto, e.fase === 'completa' ? 'Click to open the download page.' : 'Click to update and restart.', 60, () => overlay.acao('instalarVersao'));
+  if (e.fase === 'verificando') return; // o cartão aparece uma vez por versão, não a cada verificação
+  if (['disponivel', 'completa'].includes(e.fase)) { if (est.avisada === e.nova) return; est.avisada = e.nova; cartao('novidade', e.texto, e.fase === 'completa' ? 'Click to open the download page.' : 'Click to update and restart.', 60, () => overlay.acao('instalarVersao')); }
   else { cartoes.delete('novidade'); desenharIcone(); }
 }));
 overlay.ouvir('versaoNova', depois((v) => { est.versaoNova = v; cartao('versao', `Version ${v} is installed`, 'Click to restart the overlay.', Infinity, () => overlay.acao('reiniciar')); }));

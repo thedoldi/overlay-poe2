@@ -448,7 +448,7 @@ async function instalarVersao() {
   if (e.fase === 'completa' && novidade.pagina()) shell.openExternal(novidade.pagina()); else if (e.fase === 'erro') aviso(e.texto);
   return e;
 }
-let versaoVista = null;
+let versaoVista = null, olharNovidade = () => {};
 function olharVersao() {
   if (novidade.ocupado()) return; // ele mesmo reinicia quando termina
   const v = versaoNoDisco(), nova = v && v !== app.getVersion();
@@ -584,7 +584,7 @@ function ligarPedidos() {
   ipcMain.handle('abrirItem', (_e, id) => comErro(async () => { await shell.openExternal(await melhorias.linkDoItem(String(id), espera)); return {}; }));
   ipcMain.handle('mais', () => comErro(() => melhorias.mais(espera)));
   ipcMain.handle('tabela', async (_e, tipo) => { try { return await mercado.tabelaDe(String(tipo)); } catch (e) { return { erro: e.message }; } });
-  ipcMain.handle('ajustes', async () => ({
+  ipcMain.handle('ajustes', async () => (olharNovidade(), {
     config: cfg(), idioma: idioma(), atualizacao: atualizador.estado(), novidade: novidade.estado(), builds: calculo.listarBuilds().slice(0, 100), importadas: calculoMod.listarBuilds(IMPORTADAS), distros: process.platform === 'win32' ? await calculoMod.distros() : [],
     pob: calculoMod.acharPob(cfg().pob.pasta), ligas: await mercado.ligas().catch(() => []), log: registro?.arquivo || null, calculo: calculo.estado(), versao: app.getVersion(),
   }));
@@ -668,10 +668,10 @@ function iniciar() {
   const cuidarDoPob = () => { const { fase, em = 0 } = atualizador.estado(), min = { nada: 0, esperando: 10, erro: 60 }[fase] ?? 360; if (cfg().pob.atualizar && !atualizador.ocupado() && Date.now() - em >= min * 60000) atualizador.verificar(); };
   setTimeout(cuidarDoPob, 15000);
   setInterval(cuidarDoPob, 60000);
-  // versão nova do overlay: só olha e avisa, ao abrir e a cada 6 horas
-  const olharNovidade = () => { if (cfg().avisarVersao && novidade.ligado && !['disponivel', 'completa'].includes(novidade.estado().fase)) novidade.verificar(); };
+  // versão nova do overlay: só olha e avisa, ao abrir, a cada hora e ao abrir os Ajustes
+  olharNovidade = () => { if (cfg().avisarVersao && novidade.ligado && !novidade.ocupado() && Date.now() - (novidade.estado().em || 0) > 60000) novidade.verificar(); };
   setTimeout(olharNovidade, 20000);
-  setInterval(olharNovidade, 6 * 3600000);
+  setInterval(olharNovidade, 3600000);
   // o painel abriu e ficou de pé: se acabou de ser atualizado, a versão nova está aprovada
   const aprovar = () => setTimeout(() => { try { if (funcionou(DADOS)) aviso(`The overlay was updated to version ${app.getVersion()}.`); } catch (e) { log(`versao: ${e.message}`); } }, 5000);
   if (painel.webContents.isLoading()) painel.webContents.once('did-finish-load', aprovar); else aprovar();

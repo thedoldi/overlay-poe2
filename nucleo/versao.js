@@ -35,8 +35,9 @@ function abrirPacote(buffer, versao) {
   return { electron: String(p.electron || ''), arquivos };
 }
 
+const hora = () => { const d = new Date(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const frase = (e) => ({
-  verificando: 'Looking for a new version of the overlay…', 'em-dia': `The overlay ${e.instalada} is up to date.`, disponivel: `Version ${e.nova} of the overlay is available (you have ${e.instalada}).`,
+  verificando: 'Looking for a new version of the overlay…', 'em-dia': `The overlay ${e.instalada} is up to date. Checked at ${hora()}.`, 'sem-versao': `No version has been published yet. Checked at ${hora()}.`, disponivel: `Version ${e.nova} of the overlay is available (you have ${e.instalada}).`,
   recusada: `Version ${e.nova} did not open here, so ${e.instalada} was put back.`, completa: `Version ${e.nova} needs the full download. Your settings and builds stay.`,
   baixando: `Downloading version ${e.nova}…`, trocando: `Installing version ${e.nova}…`, instalada: `Version ${e.nova} is installed. Restarting…`, erro: `Update check failed: ${e.erro}`,
 })[e.fase] || '';
@@ -59,7 +60,8 @@ function criar({ fetch, repositorio, instalada, electron, raiz, dados, desligar 
     mudar({ ...estado, fase: 'verificando' });
     const b = await pedir(`https://api.github.com/repos/${repositorio}/releases/latest`), r = b && JSON.parse(b.toString('utf8'));
     achada = null;
-    if (!r || r.draft || r.prerelease || !maisNova(r.tag_name, instalada)) return mudar({ fase: 'em-dia', instalada });
+    if (!r) return mudar({ fase: 'sem-versao', instalada });
+    if (r.draft || r.prerelease || !maisNova(r.tag_name, instalada)) return mudar({ fase: 'em-dia', instalada });
     const nova = r.tag_name.replace(/^v/, ''), a = (r.assets || []).find((x) => x.name === PACOTE), hash = /^sha256:([0-9a-f]{64})$/.exec(a?.digest || '')?.[1];
     const serve = a && hash && a.size <= MAIOR && String(a.browser_download_url).toLowerCase().startsWith(`https://github.com/${repositorio}/releases/download/`.toLowerCase());
     achada = { nova, url: serve ? a.browser_download_url : null, hash, pagina: `https://github.com/${repositorio}/releases/latest` };

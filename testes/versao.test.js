@@ -69,7 +69,9 @@ test('versão: pede o download completo quando o pacote não serve', async () =>
   }
 });
 test('versão: em dia, sem lançamento, mais velha ou sem repositório', async () => {
-  for (const tag of ['v1.0.0', '0.9.9', 'teste', null]) assert.equal((await montar({ tag }).v.verificar()).fase, 'em-dia', tag);
+  for (const tag of ['v1.0.0', '0.9.9', 'teste']) assert.match((await montar({ tag }).v.verificar()).texto, /up to date. Checked at \d+:\d\d/, tag);
+  assert.equal((await montar({ tag: null }).v.verificar()).fase, 'sem-versao');
+  for (const status of [403, 500]) assert.match((await montar({ fetch: async () => ({ ok: false, status }) }).v.verificar()).texto, /failed: .*HTTP/); // erro nunca aparece como "em dia"
   const m = montar({ repositorio: '' }); assert.equal((await m.v.verificar()).fase, 'desligado'); assert.equal((await m.v.instalar()).fase, 'desligado'); assert.equal(m.pedidos.length, 0);
   assert.ok(maisNova('v0.12.0', '0.9.0') && !maisNova('0.9.0', '0.12.0'));
 });
