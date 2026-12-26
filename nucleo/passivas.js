@@ -163,11 +163,11 @@ function conferir(estados, nos) {
   return { por, tirar, guia: [...estados.guia], vistos: certos + por.length };
 }
 // a árvore na foto, em pixels dela: a posição de um ponto é cx + x * s, cy + y * s
-// antes: { zoom, soPerto, tapados }: com o zoom de antes ele procura primeiro ali perto; soPerto desiste em vez de tentar todos
-async function acharArvore(foto, dados, pausa, { zoom = 0, soPerto = false, tapados = [] } = {}) {
+// antes: { zoom, soPerto, tapados }: com o zoom de antes ele procura primeiro ali perto; soPerto desiste em vez de tentar todos; folgas: quanto ele pode ter mudado
+async function acharArvore(foto, dados, pausa, { zoom = 0, soPerto = false, tapados = [], folgas = [0.02, 0.3] } = {}) {
   const m = preparar(foto), t = tapados.map((r) => ({ x: r.x / m.k, y: r.y / m.k, w: r.w / m.k, h: r.h / m.k }));
   let e = null;
-  for (const folga of zoom ? [0.02, 0.3] : []) if (!e) e = await localizar(m, dados.nos, pausa, { zoom: zoom / m.k, folga, tapados: t });
+  for (const folga of zoom ? folgas : []) if (!e) e = await localizar(m, dados.nos, pausa, { zoom: zoom / m.k, folga, tapados: t });
   if (!e && !soPerto) e = await localizar(m, dados.nos, pausa, { tapados: t });
   return e && { cx: e.cx * m.k, cy: e.cy * m.k, s: e.s * m.k, certeza: e.certeza, nota: e.nota };
 }

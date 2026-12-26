@@ -1,7 +1,7 @@
 ﻿# Ajudante do Windows. O Electron não faz estas quatro coisas sozinho, então este processo faz por ele:
 #   1. avisa quando algo é copiado (sem abrir a área de transferência)
 #   2. diz se o jogo está na frente e onde fica a janela dele
-#   3. fotografa a janela do jogo, só quando o overlay pede (o overlay só pede quando você aperta a tecla)
+#   3. fotografa a janela do jogo, só quando o overlay pede (quando você aperta a tecla, ou enquanto a marca na árvore está ligada)
 #   4. lê o texto da foto com o leitor (OCR) do próprio Windows
 # Não lê a memória do jogo, não aperta tecla e não clica.
 #
@@ -103,6 +103,11 @@ function LerTexto([System.Drawing.Bitmap]$img, [int]$x, [int]$y, [int]$w, [int]$
 
 # imagem <-> arquivo de pixels crus (BGRA), que o Node lê sem biblioteca
 function Travar($bmp, $modo) { $bmp.LockBits((New-Object System.Drawing.Rectangle 0, 0, $bmp.Width, $bmp.Height), $modo, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb) }
+function Pixels($bmp) {
+  $d = Travar $bmp 'ReadOnly'
+  try { $b = New-Object byte[] ($d.Stride * $bmp.Height); [System.Runtime.InteropServices.Marshal]::Copy($d.Scan0, $b, 0, $b.Length) } finally { $bmp.UnlockBits($d) }
+  return [Convert]::ToBase64String($b)
+}
 function Salvar($bmp, $arquivo) {
   $d = Travar $bmp 'ReadOnly'
   try { $b = New-Object byte[] ($d.Stride * $bmp.Height); [System.Runtime.InteropServices.Marshal]::Copy($d.Scan0, $b, 0, $b.Length) } finally { $bmp.UnlockBits($d) }
@@ -147,6 +152,22 @@ function Atender($p) {
         Salvar $pequena $p.arquivo
       } finally { $inteira.Dispose(); $pequena.Dispose() }
       return @{ x = $a[0]; y = $a[1]; w = $a[2]; h = $a[3]; largo = $largo; alto = $alto }
+    }
+    # só uns pedacinhos da janela, para saber se algo mudou sem fotografar tudo
+    'olhar' {
+      $h = [Win]::GetForegroundWindow()
+      if (-not [Win]::EhJogo([Win]::Programa([Win]::Pid($h)))) { throw 'click on the game first' }
+      $a = [Win]::Area($h)
+      if (-not $a) { throw 'the game window is too small' }
+      $px = New-Object System.Collections.ArrayList
+      foreach ($c in $p.caixas) {
+        $b = New-Object System.Drawing.Bitmap ([int]$c.w), ([int]$c.h), ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        try {
+          $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($a[0] + $c.x, $a[1] + $c.y, 0, 0, $b.Size); $g.Dispose()
+          $null = $px.Add((Pixels $b))
+        } finally { $b.Dispose() }
+      }
+      return @{ px = $px }
     }
     'ler' {
       if (-not $script:foto) { throw 'no picture' }

@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const CANAIS = ['item', 'preco', 'conta', 'tela', 'missoes', 'passivas', 'campanha', 'calculo', 'config', 'aviso', 'etiquetas', 'atualizacao', 'icone', 'jogo', 'versaoNova', 'novidade', 'construindo', 'medida', 'arvoreLida', 'marca'];
+const CANAIS = ['item', 'preco', 'conta', 'tela', 'missoes', 'passivas', 'campanha', 'calculo', 'config', 'aviso', 'etiquetas', 'atualizacao', 'icone', 'jogo', 'versaoNova', 'novidade', 'marcaLigada', 'construindo', 'medida', 'arvoreLida', 'marca'];
 contextBridge.exposeInMainWorld('overlay', {
   ouvir: (canal, f) => { if (CANAIS.includes(canal)) ipcRenderer.on(canal, (_e, d, d2) => f(d, d2)); },
   acao: (a, v) => ipcRenderer.send('acao', a, v),

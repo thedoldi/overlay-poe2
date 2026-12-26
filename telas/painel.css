@@ -67,6 +67,7 @@ table { width: 100%; border-collapse: collapse; } td { padding: 2px 0; vertical-
 #cartoes { width: 280px; display: flex; flex-direction: column; gap: 6px; } #cartoes:empty { display: none; }
 .cartao { text-align: left; padding: 7px 10px; background: var(--fundo); border: 1px solid var(--linha); border-radius: 6px; } .cartao b { display: block; color: var(--ouro); }
 .lugar.prioridade { border-color: var(--ouro); margin: 6px 0 8px; } .prioridade > .titulo { align-items: center; } .prioridade .titulo b { color: var(--ouro); } .prioridade .titulo button { border-color: var(--ouro); font-weight: 600; }
+.tirar-marca { width: 100%; margin-bottom: 8px; }
 .novidade { display: flex; gap: 6px; margin-bottom: 8px; } .novidade .forte { flex: 1; }
 .versao { display: block; width: 100%; margin-bottom: 8px; }
 .melhor-mod { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; padding: 1px 6px; } .melhor-mod span { flex: 1; min-width: 0; } .melhor-mod i { font-style: normal; font-size: 11px; color: var(--fraco); } .melhor-mod.sim span { color: var(--ouro); }

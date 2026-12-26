@@ -3,7 +3,7 @@
 //   tecla "tela"          -> uma foto, e dela os preços do inventário, do Ritual ou da Expedição (nucleo/grade.js, lista.js)
 //   tecla "missoes"       -> uma foto, e dela o painel de missões (nucleo/campanha.js)
 // Regra da GGG para programas de terceiros: uma leitura da tela ou da área de transferência por tecla apertada. Por isso
-// nada aqui fotografa por tempo nem tenta de novo sozinho. Também não há tecla nem clique enviados ao jogo.
+// nada aqui fotografa por tempo nem tenta de novo sozinho, fora a marca na árvore, que só olha a tela enquanto você a deixa ligada. Também não há tecla nem clique enviados ao jogo.
 'use strict';
 const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, clipboard, dialog, shell, net } = require('electron');
 const fs = require('fs');
@@ -22,6 +22,7 @@ const campanhaMod = require('./nucleo/campanha.js');
 const trocasMod = require('./nucleo/trocas.js');
 const grade = require('./nucleo/grade.js');
 const { lerPassivas, lerPontos, acharArvore, lerEstados, conferir, lerLivres, coberto } = require('./nucleo/passivas.js');
+const marcaMod = require('./nucleo/marca.js');
 const { lerLista } = require('./nucleo/lista.js');
 const { Windows } = require('./nucleo/windows.js');
 const portugues = require('./nucleo/portugues.js');
@@ -219,25 +220,27 @@ async function lerPontosDaArvore(foto) {
   if (!lido.vistos && !lido.outra) { aviso('I could not see your points. Zoom in a little, keep the tree in the middle and click again.'); return; }
   const canto = await win.pedir('ler', { x: Math.round(foto.w * 0.84), y: 0, w: Math.floor(foto.w * 0.16), h: Math.round(foto.h * 0.13), escala: 3 }).catch(() => ({ linhas: [] }));
   naTela = { build: qualBuild(), em: Date.now(), ...lerLivres(canto.linhas), ...lido };
+  const numero = marcaMod.pedacos(foto.w, foto.h).pontos;
+  if (naTela.livres == null && marcaMod.ehZero(marcaMod.recortar(foto, numero), numero.w, numero.h)) naTela.livres = 0; // o leitor do Windows pula um 0 sozinho
   log(`arvore: ${JSON.stringify({ s: +e.s.toFixed(3), vistos: lido.vistos, por: lido.por?.length, tirar: lido.tirar?.length, guia: lido.guia?.length, outra: lido.outra, livres: naTela.livres, armas: naTela.armas })}`);
   aviso(lido.outra ? 'This tree is not the one in your saved build. Update the build first.' : naTela.livres != null ? `Tree read. Free points: ${naTela.livres}.` : 'Tree read. Choose how many points you want to spend.');
   mandar('arvoreLida', {});
 }
 // ---------- marca e seta em cima da árvore ----------
-// Marca os pontos escolhidos onde eles estão; o que está fora da tela ganha uma seta. A marca acompanha a árvore: enquanto ela está
-// ligada, e só enquanto isso, o overlay olha a tela umas três vezes por segundo. Nada é clicado nem movido no jogo.
-let marca = null; // { nome, passos, alvo, area, e, desde, mexeu, tapados }
-const PARADO = 45000, NO_MAXIMO = 240000, ALTO_PEQUENO = 540;
+// Marca os pontos escolhidos onde eles estão; o que está fora da tela ganha uma seta. A marca acompanha a árvore, tira o que já foi pego
+// e apaga sozinha quando os pontos acabam ou a árvore fecha (nucleo/marca.js). Nada é clicado nem movido no jogo.
+let marca = null; // { nome, passos: [{ n, pontos }], alvo: n ou null, area, e, tela, tapados }
+const ALTO_PEQUENO = 540;
 function desenharMarca(m) {
   const { area, e, tela } = m, k = tela.w / area.width, p0 = painel.isVisible() ? painel.getBounds() : null;
   const naTela = (p) => ({ x: (e.cx + p.x * e.s) / k, y: (e.cy + p.y * e.s) / k, grande: p.grande }), W = area.width, H = area.height;
   const visivel = (p) => p.x > 8 && p.x < W - 8 && p.y > 8 && !coberto(p.x / W, p.y / H);
-  const caminhos = m.passos.map((c) => c.map(naTela)), alvos = caminhos.map((c) => c.at(-1)), pan = p0 && { x: p0.x - area.x, y: p0.y - area.y, w: p0.width, h: p0.height };
+  const caminhos = m.passos.map((p) => p.pontos.map(naTela)), alvos = caminhos.map((c) => c.at(-1)), pan = p0 && { x: p0.x - area.x, y: p0.y - area.y, w: p0.width, h: p0.height };
   // a seta fica no meio da parte livre da tela, ao lado do painel, e aponta dali para o ponto
   const esquerda = pan && pan.x + pan.w / 2 < W / 2 ? Math.max(0, pan.x + pan.w) : 0, direita = pan && pan.x + pan.w / 2 >= W / 2 ? Math.min(W, pan.x) : W, meio = direita - esquerda > 300 ? { x: (esquerda + direita) / 2, y: H * 0.45 } : { x: W / 2, y: H * 0.45 };
-  const longe = (p) => Math.hypot(p.x - meio.x, p.y - meio.y), alvo = m.alvo != null ? alvos[m.alvo] : alvos.some(visivel) ? null : [...alvos].sort((a, b) => longe(a) - longe(b))[0], qual = alvos.indexOf(alvo);
-  const seta = alvo && !visivel(alvo) ? { x: meio.x, y: meio.y, angulo: Math.atan2(alvo.y - meio.y, alvo.x - meio.x), nome: m.alvo != null ? m.nome : String(qual + 1) } : null;
-  etiquetas.webContents.send('marca', { nome: m.nome, alvo: m.alvo, unidade: e.s / k, caminhos, seta }, idioma());
+  const longe = (p) => Math.hypot(p.x - meio.x, p.y - meio.y), meu = m.passos.findIndex((p) => p.n === m.alvo), alvo = meu >= 0 ? alvos[meu] : alvos.some(visivel) ? null : [...alvos].sort((a, b) => longe(a) - longe(b))[0], qual = alvos.indexOf(alvo);
+  const seta = alvo && !visivel(alvo) ? { x: meio.x, y: meio.y, angulo: Math.atan2(alvo.y - meio.y, alvo.x - meio.x), nome: meu >= 0 ? m.nome : String(m.passos[qual].n) } : null;
+  etiquetas.webContents.send('marca', { nome: m.nome, alvo: meu, numeros: m.numerar ? m.passos.map((p) => p.n) : null, unidade: e.s / k, caminhos, seta }, idioma());
   // o que o overlay desenhou sai da conta na próxima olhada
   const caixa = (x, y, w, h) => ({ x: x * k, y: y * k, w: w * k, h: h * k });
   m.tapados = [...(pan ? [caixa(pan.x, pan.y, pan.w, pan.h)] : []), ...(seta ? [caixa(seta.x - 110, seta.y - 75, 220, 170)] : []), ...caminhos.flat().map((p) => caixa(p.x - 18, p.y - 18, 36, 36)), ...alvos.map((p) => caixa(p.x - 70, p.y - 45, 140, 65))];
@@ -245,37 +248,35 @@ function desenharMarca(m) {
 }
 async function marcarNaArvore(foto, nome, passos, alvo) {
   const e = await encaixarArvore(foto); if (!e) return;
-  const area = screen.screenToDipRect(null, { x: foto.x, y: foto.y, width: foto.w, height: foto.h }), m = { nome, passos, alvo, area, e, tela: { w: foto.w, h: foto.h }, desde: Date.now(), mexeu: Date.now(), tapados: [] };
+  const area = screen.screenToDipRect(null, { x: foto.x, y: foto.y, width: foto.w, height: foto.h }), m = { nome, passos: passos.map((pontos, i) => ({ n: i + 1, pontos })), alvo: alvo == null ? null : alvo + 1, area, e, tela: { w: foto.w, h: foto.h }, foto, numerar: passos.length > 1, tapados: [] };
   clearInterval(vigia); etiquetas.setBounds(area);
   const { seta, atras } = desenharMarca(m);
   etiquetas.showInactive(); etiquetas.setAlwaysOnTop(true, 'screen-saver'); etiquetas.moveTop();
   aviso(seta ? 'The arrow shows where it is. Drag the tree the opposite way: the arrow follows.' : atras ? 'It is behind this panel. Move the panel or the tree.' : 'Marked on the game tree. The mark follows when you move it.');
-  marca = m; acompanhar(m).catch((x) => { log(`marca: ${x.message}`); if (marca === m) esconderEtiquetas(); });
+  marca = m; mandar('marcaLigada', true);
+  seguirMarca(m).catch((x) => { log(`marca: ${x.message}`); if (marca === m) esconderEtiquetas(); });
 }
-async function acompanhar(m) {
-  const arquivo = path.join(os.tmpdir(), `my-poe2-overlay-m-${process.pid}-${m.desde}.raw`);
-  let falhas = 0;
+const FIM_DA_MARCA = { semPontos: 'No free points left, so the mark is off.', pegos: 'You took every marked point, so the mark is off.', perdeu: 'I lost the tree, so the mark is off. Click the point again, or paste its name in the search box of the game tree.' };
+async function seguirMarca(m) {
+  const arquivo = path.join(os.tmpdir(), `my-poe2-overlay-m-${process.pid}-${Date.now()}.raw`), comeco = Date.now();
+  const lerFoto = async (cmd, dados) => { const f = await win.pedir(cmd, { arquivo, ...dados }); return { ...f, px: await fs.promises.readFile(arquivo) }; };
+  // as contas da marca são em pixels da foto; o painel, em pontos do Windows
+  const coberta = (c) => { if (!painel.isVisible()) return false; const p = painel.getBounds(), k = m.tela.w / m.area.width, x = (p.x - m.area.x) * k, y = (p.y - m.area.y) * k; return c.x < x + p.width * k && c.x + c.w > x && c.y < y + p.height * k && c.y + c.h > y; };
+  let fim = 'erro';
   try {
-    while (marca === m) {
-      await dormir(Date.now() - m.mexeu > 5000 ? 400 : 120); // parada há um tempo: olha menos
-      if (marca !== m || lendo) continue;
-      if (!naFrente || Date.now() - m.mexeu > PARADO || Date.now() - m.desde > NO_MAXIMO) break;
-      let f = !m.inteira && await win.pedir('fotoPequena', { arquivo, alto: ALTO_PEQUENO }).catch((x) => { log(`marca: ${x.message}`); m.inteira = true; });
-      if (!f) { f = await win.pedir('foto', { arquivo }); f.largo = f.w; f.alto = f.h; win.pedir('soltar').catch(() => {}); } // sem a foto reduzida, a inteira também serve
-      const px = await fs.promises.readFile(arquivo), r = f.h / f.alto;
-      const tapados = m.tapados.map((t) => ({ x: t.x / r, y: t.y / r, w: t.w / r, h: t.h / r }));
-      const e = await acharArvore({ w: f.largo, h: f.alto, px }, await dadosDaArvore(), () => new Promise(setImmediate), { zoom: m.e.s / r, soPerto: true, tapados });
-      if (marca !== m) break;
-      if (!e) { // árvore no meio do movimento, fechada ou coberta: marca velha engana, então some na hora
-        if (++falhas === 1) etiquetas.webContents.send('marca', null);
-        if (falhas < 6) continue;
-        aviso('I lost the tree, so the mark is off. Click the point again, or paste its name in the search box of the game tree.'); break;
-      }
-      const novo = { cx: e.cx * r, cy: e.cy * r, s: e.s * r }, andou = Math.max(Math.hypot(novo.cx - m.e.cx, novo.cy - m.e.cy), (Math.abs(novo.s / m.e.s - 1) * f.h) / 2);
-      if (andou > 4 || falhas) { if (andou > 4) m.mexeu = Date.now(); m.e = novo; zoomDaArvore = novo.s; desenharMarca(m); }
-      falhas = 0;
-    }
-  } finally { fs.promises.unlink(arquivo).catch(() => {}); if (marca === m) esconderEtiquetas(); }
+    fim = await marcaMod.acompanhar(m, {
+      ligada: () => marca === m && naFrente, pausada: () => lendo, dormir, coberta,
+      olhar: async (caixas) => (await win.pedir('olhar', { caixas })).px.map((t) => Buffer.from(t, 'base64')),
+      pequena: () => lerFoto('fotoPequena', { alto: ALTO_PEQUENO }),
+      inteira: async () => { try { return await lerFoto('foto'); } finally { win.pedir('soltar').catch(() => {}); } },
+      achar: async (f, o) => acharArvore(f, await dadosDaArvore(), () => new Promise(setImmediate), o),
+      desenhar: (x) => { zoomDaArvore = x.e.s; desenharMarca(x); }, esconder: () => etiquetas.webContents.send('marca', null),
+    });
+  } finally {
+    fs.promises.unlink(arquivo).catch(() => {});
+    log(`marca: ${JSON.stringify({ fim, s: Math.round((Date.now() - comeco) / 1000), ...m.conta })}`);
+    if (marca === m) { esconderEtiquetas(); if (FIM_DA_MARCA[fim]) aviso(FIM_DA_MARCA[fim]); }
+  }
 }
 
 async function lerMissoes(foto) {
@@ -313,7 +314,7 @@ function mostrarEtiquetas(foto, itens) {
     if (Date.now() - comeco > 10000 || (Date.now() - comeco > 2000 && entrou && fora && Date.now() - fora > 400)) esconderEtiquetas();
   }, 100);
 }
-function esconderEtiquetas() { clearInterval(vigia); marca = null; if (etiquetas && !etiquetas.isDestroyed() && etiquetas.isVisible()) etiquetas.hide(); }
+function esconderEtiquetas() { clearInterval(vigia); if (marca) { marca = null; mandar('marcaLigada', false); } if (etiquetas && !etiquetas.isDestroyed() && etiquetas.isVisible()) etiquetas.hide(); }
 
 // ---------- janelas ----------
 const PREF = { preload: path.join(__dirname, 'telas', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true };
@@ -409,7 +410,7 @@ function umaPorAperto(f) { let t = 0; return () => { const a = Date.now(), nova 
 const ACOES = {
   tela: umaPorAperto(() => comFoto(precosDaTela)),
   missoes: umaPorAperto(() => comFoto(lerMissoes)),
-  mostrar: () => { visivel = !visivel; if (visivel) mostrarAte = Date.now() + 15000; atualizarVisibilidade(); },
+  mostrar: () => { visivel = !visivel; if (visivel) mostrarAte = Date.now() + 15000; else if (marca) esconderEtiquetas(); atualizarVisibilidade(); },
   mover: () => mover(!movendo),
   recolher: () => mandar('icone'),
 };
@@ -500,6 +501,7 @@ function ligarPedidos() {
     else if (a === 'copiado') itemCopiado().catch((e) => log(`copiado: ${e.message}`)); // item copiado do site de trade, no navegador
     else if (a === 'lerArvore') comFoto(async (foto) => { if (!await lerBonusDaArvore(foto)) aviso(await tituloDaArvore(foto) ? 'The tree is open, but I could not recognise it. Zoom in or out a little and click again.' : 'Open the passive tree (P) first, then click again.'); });
     else if (a === 'lerPontos') comFoto(lerPontosDaArvore);
+    else if (a === 'tirarMarca') esconderEtiquetas();
     else if (a === 'lerTela') comFoto(precosDaTela);
     else if (a === 'arrastar') arrastar(!!v);
     else if (a === 'esticar') esticar(!!v);

@@ -554,7 +554,7 @@ function desenhar() {
   $('motor').title = T(m.erro || '');
   $('motor').className = faltaPreparo() ? '' : m.fase === 'erro' ? 'ruim' : m.fase === 'pronto' && buildVelha() ? 'ouro' : '';
   const rolagem = $('corpo').scrollTop, naLista = document.querySelector('.lista')?.scrollTop;
-  $('corpo').replaceChildren(...[est.versaoNova && el('button', { class: 'forte versao', onclick: () => overlay.acao('reiniciar') }, `Version ${est.versaoNova} is installed. Restart now`), avisoNovidade(), ({ preparo: telaPreparo, inicio: verInicio, item: verItem, build: () => verBuildInteira(), melhorias: verMelhorias, tabela: verTabela, campanha: verCampanha }[faltaPreparo() && ['build', 'melhorias'].includes(est.aba) ? 'preparo' : est.aba] || verItem)()].flat(9).filter((x) => x != null && x !== false));
+  $('corpo').replaceChildren(...[est.versaoNova && el('button', { class: 'forte versao', onclick: () => overlay.acao('reiniciar') }, `Version ${est.versaoNova} is installed. Restart now`), avisoNovidade(), est.marca && el('button', { class: 'forte tirar-marca', onclick: () => overlay.acao('tirarMarca') }, 'Remove the mark from the game tree'), ({ preparo: telaPreparo, inicio: verInicio, item: verItem, build: () => verBuildInteira(), melhorias: verMelhorias, tabela: verTabela, campanha: verCampanha }[faltaPreparo() && ['build', 'melhorias'].includes(est.aba) ? 'preparo' : est.aba] || verItem)()].flat(9).filter((x) => x != null && x !== false));
   $('corpo').scrollTop = rolagem; if (naLista) { const l = document.querySelector('.lista'); if (l) l.scrollTop = naLista; }
   medir();
 }
@@ -665,6 +665,7 @@ overlay.ouvir('novidade', depois((e) => {
   else { cartoes.delete('novidade'); desenharIcone(); }
 }));
 overlay.ouvir('versaoNova', depois((v) => { est.versaoNova = v; cartao('versao', `Version ${v} is installed`, 'Click to restart the overlay.', Infinity, () => overlay.acao('reiniciar')); }));
+overlay.ouvir('marcaLigada', depois((v) => { est.marca = v; if (v) cartao('marca', 'Tree mark on', 'Click to remove it.', Infinity, () => overlay.acao('tirarMarca')); else { cartoes.delete('marca'); desenharIcone(); } }));
 overlay.ouvir('jogo', (v) => { est.jogo = v; });
 overlay.ouvir('calculo', depois((c) => {
   const chave = c.nome && [c.nome, c.em, c.rev, c.resumo?.nivel].join(), outra = c.fase === 'pronto' && c.nome && chave !== mel.build;

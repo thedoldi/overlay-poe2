@@ -13,7 +13,7 @@ overlay.ouvir('etiquetas', (itens, idioma) => {
 // o caminho até o ponto da árvore, por cima da árvore do jogo
 overlay.ouvir('marca', (m, idioma) => {
   if (!m) { document.body.replaceChildren(); return; }
-  const { nome, alvo, unidade, caminhos, seta } = m;
+  const { nome, alvo, numeros, unidade, caminhos, seta } = m;
   usarIdioma(idioma);
   const desenho = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), textos = [];
   const por = (tag, props, onde = desenho) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); onde.append(e); return e; };
@@ -22,9 +22,9 @@ overlay.ouvir('marca', (m, idioma) => {
   for (const classe of ['fundo', 'frente']) for (const [n, c] of caminhos.entries()) for (let i = 1; i < c.length; i++) {
     const [a, b] = [c[i - 1], c[i]], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
     if (d > raio(a) + raio(b)) por('line', { x1: a.x + ux * (i > 1 ? raio(a) : 0), y1: a.y + uy * (i > 1 ? raio(a) : 0), x2: b.x - ux * raio(b), y2: b.y - uy * raio(b), class: classe });
-    por('circle', { cx: b.x, cy: b.y, r: raio(b), class: `${classe}${i === c.length - 1 ? ` alvo${n === alvo || caminhos.length === 1 ? ' este' : ''}` : ''}` });
+    por('circle', { cx: b.x, cy: b.y, r: raio(b), class: `${classe}${i === c.length - 1 ? ` alvo${n === alvo || !numeros ? ' este' : ''}` : ''}` });
   }
-  caminhos.forEach((c, i) => { const p = c.at(-1); escrever(caminhos.length === 1 ? nome : i === alvo ? `${i + 1}. ${nome}` : String(i + 1), p.x, p.y - raio(p) - 8, 'marca'); });
+  caminhos.forEach((c, i) => { const p = c.at(-1); escrever(!numeros ? nome : i === alvo ? `${numeros[i]}. ${nome}` : String(numeros[i]), p.x, p.y - raio(p) - 8, 'marca'); });
   if (seta) {
     const g = por('g', { transform: `translate(${seta.x} ${seta.y}) rotate(${(seta.angulo * 180) / Math.PI})` });
     por('path', { d: 'M-58 -9H12V-28L58 0L12 28V9H-58Z', class: 'seta' }, g);
