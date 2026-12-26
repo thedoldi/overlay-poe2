@@ -3,11 +3,15 @@
 const fs = require('fs');
 const path = require('path');
 const { simples, distancia } = require('./lista.js');
+const personagens = require('./personagens.js');
 
+// "2026/12/25 21:14:03 ...", na hora do PC
+function quando(l) { const m = /^(\d{4})\/(\d\d)\/(\d\d) (\d\d):(\d\d):(\d\d)/.exec(l); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : undefined; }
 function lerLinha(l) {
   let m;
   if ((m = /Generating level (\d+) area "([^"]+)"/.exec(l))) return { area: m[2], nivelArea: +m[1] };
-  if ((m = /\] : (.+?) \(([^)]+)\) (?:is now level|chegou ao n.{1,2}vel) (\d+)/.exec(l))) return { nivel: +m[3], personagem: `${m[1]} (${m[2]})` };
+  if ((m = /\] : (.+?) \(([^)]+)\) (?:is now level|chegou ao n.{1,2}vel) (\d+)/.exec(l))) return { nivel: +m[3], personagem: `${m[1]} (${m[2]})`, quando: quando(l) };
+  if ((m = /\] : (\S+) (?:has (?:joined|left) the area|entrou na área|saiu da área)/.exec(l))) return { visita: m[1] };
   return null;
 }
 
@@ -27,12 +31,26 @@ class Registro { // lê só o que foi acrescentado no arquivo desde a última ve
       for (const l of linhas) { const e = lerLinha(l); if (e) this.aoLer(e); }
     }
   }
+  // mais para trás no arquivo, só os níveis: serve quando o seu personagem não sobe há muito tempo. Para quando achou() responde sim
+  async antigas(achou, maximo = 200 * 1024 * 1024) {
+    const f = await fs.promises.open(this.arquivo, 'r');
+    try {
+      let fim = Math.max(0, (await f.stat()).size - 4 * 1024 * 1024); const chao = Math.max(0, fim - maximo), b = Buffer.alloc(4 * 1024 * 1024 + 400);
+      while (fim > chao && !achou()) {
+        const de = Math.max(0, fim - 4 * 1024 * 1024), { bytesRead } = await f.read(b, 0, Math.min(b.length, fim - de + 400), de); // um pouco a mais, para a linha cortada na divisa
+        const t = b.toString('latin1', 0, bytesRead);
+        for (const m of t.matchAll(/^.*(?:is now level|chegou ao n.{1,2}vel) \d+.*$/gm)) { const e = lerLinha(m[0]); if (e?.nivel && e.quando) this.aoLer({ ...e, antiga: true }); }
+        fim = de;
+      }
+    } finally { await f.close(); }
+  }
 }
 
-function criar({ dados, arquivoProgresso }) {
+function criar({ dados, arquivoProgresso, marcas }) {
   const areas = dados.atos.flatMap((a) => a.areas.map((x) => ({ ...x, ato: a.ato, id: x.ids[0] })));
   let progresso = {};
   try { progresso = JSON.parse(fs.readFileSync(arquivoProgresso, 'utf8')); } catch {}
+  const quem = personagens.criar({ guardado: Object.assign((progresso._geral ||= {}), { meus: progresso._geral.meus || [], outros: progresso._geral.outros || [] }), marcas });
   const estado = { atual: null, desconhecida: null, nivel: null, personagem: 'default' };
   const achar = (id) => areas.find((a) => a.ids.includes(id));
   const feitas = () => (progresso[estado.personagem] ||= {});
@@ -89,8 +107,21 @@ function criar({ dados, arquivoProgresso }) {
     }
     if (mudou) salvar();
   }
+  // o de agora é de outra pessoa, ou não se sabe e há um que é seu com certeza: troca pelo seu que subiu por último
+  function acertarPersonagem() {
+    const seu = quem.meu(estado.personagem); if (seu) return;
+    const lista = [...quem.vistos.keys()], certo = lista.findLast((c) => quem.meu(c)) || (seu === false ? lista.findLast((c) => quem.meu(c) === null) : null);
+    if (certo) { estado.personagem = certo; estado.nivel = quem.vistos.get(certo).nivel; } else if (seu === false) { estado.personagem = 'default'; estado.nivel = null; }
+  }
   function evento(e) {
-    if (e.nivel) { estado.nivel = e.nivel; estado.personagem = e.personagem; }
+    if (e.nivel) {
+      quem.subiu(e.personagem, e.nivel, e.quando);
+      const seu = quem.meu(e.personagem), daqui = e.personagem === estado.personagem;
+      // sem prova, vale o de agora, se ele for mesmo seu; quem subiu fica na pergunta da aba Campanha
+      if (!e.antiga && (daqui || seu || (seu === null && !quem.meu(estado.personagem)))) { estado.nivel = e.nivel; estado.personagem = e.personagem; }
+    }
+    if (e.visita) quem.visita(e.visita);
+    if (e.nivel || e.visita) acertarPersonagem();
     if (e.area) {
       const a = achar(e.area), fim = /^Map/.test(e.area) ? areas.findLast((x) => !x.id.startsWith('X_')) : null; // mapa = campanha terminada
       const la = fim || a; if (la && areas.indexOf(la) > ordem(feitas()._longe)) { feitas()._longe = la.id; salvar(); }
@@ -145,7 +176,16 @@ function criar({ dados, arquivoProgresso }) {
     return depois.find((a) => a.ato === ato) || areas.slice(0, Math.max(0, i)).find((a) => a.ato === ato && falta(a)) || depois[0] || null;
   }
   return {
-    evento, missoes, passivas, estado,
+    evento, missoes, passivas, estado, acertarPersonagem,
+    temMeu: () => [...quem.vistos.keys()].some((c) => quem.meu(c)),
+    nivelDe: (b) => quem.nivelDe({ ...b, atual: estado.personagem }),
+    // o personagem de agora é o da build?
+    ehDaBuild: ({ marca, classes }) => (marca ? personagens.marcaDe(estado.personagem) === marca : classes.includes(personagens.classeDe(estado.personagem)) && quem.meu(estado.personagem) !== false),
+    responder(chave, sim) {
+      if (!quem.vistos.has(chave)) return;
+      quem.responder(chave, sim); salvar();
+      if (sim) { estado.personagem = chave; estado.nivel = quem.vistos.get(chave).nivel; } else acertarPersonagem();
+    },
     marcar(id) {
       if (!achar(id)) return;
       const chave = `${estado.personagem} ${id}`;
@@ -164,6 +204,9 @@ function criar({ dados, arquivoProgresso }) {
         };
       });
       return {
+        personagem: estado.personagem === 'default' ? null : personagens.legivel(estado.personagem),
+        // todos os que o registro mostrou; perguntar: apareceu há pouco e não há prova de que é seu nem de que não é
+        personagens: [...quem.vistos].map(([chave, v]) => ({ chave, nome: personagens.legivel(chave), nivel: v.nivel, aqui: chave === estado.personagem, perguntar: quem.podeSer() > 1 && quem.meu(chave) === null && !(v.quando < Date.now() - 3 * 86400000) })).reverse(),
         nivel: estado.nivel, ato, area: atual || null, desconhecida: estado.desconhecida, proxima: proxima(i),
         atos, pontos: contarPontos(ato),
         faltando: areas.filter((a) => a.ato < ato && a.premio && !feitas()[a.id]).map(ficha),

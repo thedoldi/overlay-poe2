@@ -3,6 +3,7 @@
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { marcaDaBuild } = require('./personagens.js');
 
 // C:\Users\Eu -> /mnt/c/Users/Eu
 const paraWsl = (p) => p.replace(/^([A-Za-z]):/, (_, d) => `/mnt/${d.toLowerCase()}`).replace(/\\/g, '/');
@@ -121,8 +122,8 @@ function criar({ config, pastaMotor, pastaBuilds, aoMudar = () => {}, log = () =
     if (fixa) { try { return { arquivo: fixa, nome: path.basename(fixa, '.xml'), em: fs.statSync(fixa).mtimeMs }; } catch { return null; } }
     return listarBuilds(pastaBuilds)[0] || null;
   }
-  // O registro do jogo diz o nível de quem subiu, e também mostra gente do seu grupo: só vale se a classe for a da build.
-  function nivelCerto(r) { const j = noJogo(); return j && [r.classe, r.ascendencia].includes(j.classe) && j.nivel > r.nivel ? j.nivel : r.nivel; }
+  // O registro do jogo diz o nível de quem subiu, e também mostra gente do seu grupo: só vale o do personagem desta build (nucleo/personagens.js).
+  function nivelCerto(r, b, salvo) { return Math.max(salvo, noJogo({ marca: marcaDaBuild(b.arquivo), classes: [r.classe, r.ascendencia], salvaEm: b.em }) || 0); }
   let garantindo = null;
   const garantirBuild = () => (garantindo ||= carregar().finally(() => { garantindo = null; }));
   async function vestir(lugar, texto, nome) { const b = await garantirBuild(); if (!b) throw new Error(SEM_BUILD); trocas.vestir(b, lugar, texto, nome); await garantirBuild(); }
@@ -132,15 +133,15 @@ function criar({ config, pastaMotor, pastaBuilds, aoMudar = () => {}, log = () =
     const b = buildAtual();
     if (!b) { mudar({ fase: 'sem-build' }); return null; }
     const rev = trocas?.versao() || 0, mesma = carregada && carregada.arquivo === b.arquivo && carregada.em === b.em && carregada.rev === rev;
-    if (mesma && nivelCerto(carregada.resumo) === carregada.resumo.nivel) return carregada;
+    if (mesma && nivelCerto(carregada.resumo, b, carregada.nivelSalvo) === carregada.resumo.nivel) return carregada;
     mudar({ fase: 'lendo-build', nome: b.nome });
     try {
       const lista = trocas?.lista(b) || [];
       let r = mesma ? carregada.resumo : await pedir('carregar', { xml: fs.readFileSync(b.arquivo, 'utf8'), nome: b.nome, trocas: lista.map(({ lugar, texto }) => ({ lugar, texto })) });
-      const nivelSalvo = mesma ? carregada.nivelSalvo : r.nivel, nivel = nivelCerto(r);
+      const nivelSalvo = mesma ? carregada.nivelSalvo : r.nivel, nivel = nivelCerto(r, b, nivelSalvo);
       if (nivel !== r.nivel) r = await pedir('nivel', { nivel });
       carregada = { ...b, rev, resumo: r, nivelSalvo };
-      mudar({ fase: 'pronto', nome: b.nome, em: b.em, rev, resumo: r, nivelSalvo, trocas: lista.map(({ lugar, nome }) => ({ lugar, nome })) });
+      mudar({ fase: 'pronto', nome: b.nome, arquivo: b.arquivo, em: b.em, rev, resumo: r, nivelSalvo, trocas: lista.map(({ lugar, nome }) => ({ lugar, nome })) });
       return carregada;
     } catch (e) { mudar({ fase: 'erro', erro: e.message }); throw e; }
   }

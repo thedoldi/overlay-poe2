@@ -19,6 +19,7 @@ const { importar } = require('./nucleo/importar.js');
 const calculoMod = require('./nucleo/calculo.js');
 const saudeMod = require('./nucleo/saude.js');
 const campanhaMod = require('./nucleo/campanha.js');
+const { marcaDaBuild } = require('./nucleo/personagens.js');
 const trocasMod = require('./nucleo/trocas.js');
 const grade = require('./nucleo/grade.js');
 const { lerPassivas, lerPontos, acharArvore, lerEstados, conferir, lerLivres, coberto } = require('./nucleo/passivas.js');
@@ -435,7 +436,9 @@ function lerRegistro() {
   if (!registro) abrirRegistro();
   if (!registro) return;
   const area = campanha.estado.atual;
+  const primeira = registro.pos === null;
   try { registro.ler(); } catch (e) { log(`registro: ${e.message}`); }
+  if (primeira && registro.pos !== null && !campanha.temMeu() && marcasDasBuilds().size) registro.antigas(() => campanha.temMeu()).then(() => { campanha.acertarPersonagem(); mudou = true; }, (e) => log(`registro: ${e.message}`));
   if (mudou) { mudou = false; mandar('campanha', campanha.ver()); if (campanha.estado.atual !== area) esconderEtiquetas(); }
 }
 
@@ -458,8 +461,13 @@ function olharVersao() {
 }
 
 // O Windows não aceita "?" em nome de arquivo e o .exe é sempre o mesmo, para as atualizações acharem: o nome do app vai num atalho ao lado dele
-function noJogo() { const m = /\(([^)]+)\)$/.exec(campanha?.estado.personagem || ''); return m && campanha.estado.nivel ? { nivel: campanha.estado.nivel, classe: m[1] } : null; }
-function daMesmaClasse() { const j = noJogo(), r = calculo.estado().resumo; return !!j && !!r && [r.classe, r.ascendencia].includes(j.classe); }
+// qual personagem do registro do jogo é o seu: pelas builds que você salvou no Path of Building (as importadas por link podem ser de outra pessoa)
+let marcasLidas = { em: 0, marcas: new Set() };
+function marcasDasBuilds() {
+  if (Date.now() - marcasLidas.em > 15000) marcasLidas = { em: Date.now(), marcas: new Set(calculo.listarBuilds().slice(0, 100).map((b) => marcaDaBuild(b.arquivo)).filter(Boolean)) };
+  return marcasLidas.marcas;
+}
+function daBuildDeAgora() { const { resumo: r, arquivo } = calculo.estado(); return !!r && campanha.ehDaBuild({ marca: marcaDaBuild(arquivo), classes: [r.classe, r.ascendencia] }); }
 function criarAtalho() {
   if (process.platform !== 'win32' || !app.isPackaged) return;
   const atalho = path.join(path.dirname(process.execPath), `${NOME.replace(/[?]/g, '')}.lnk`);
@@ -496,6 +504,7 @@ function ligarPedidos() {
     else if (a === 'reiniciar') reiniciar();
     else if (a === 'sair') app.quit();
     else if (a === 'instalarVersao') instalarVersao();
+    else if (a === 'personagem') { campanha.responder(String(v?.chave), !!v?.sim); mandar('campanha', campanha.ver()); if (calculo.ligado()) calculo.garantirBuild().catch(() => {}); }
     else if (a === 'marcar') { campanha.marcar(String(v)); mandar('campanha', campanha.ver()); }
     else if (a === 'abrir' && /^https:\/\/www\.pathofexile\.com\/trade2\//.test(v)) shell.openExternal(v);
     else if (a === 'copiado') itemCopiado().catch((e) => log(`copiado: ${e.message}`)); // item copiado do site de trade, no navegador
@@ -533,7 +542,7 @@ function ligarPedidos() {
   ipcMain.handle('saude', () => comErro(async () => {
     const r = await calculo.saude(), { tabela } = await mercado.moedas().catch(() => ({ tabela: new Map() }));
     const preco = (nome) => tabela.get(mercadoMod.chaveNome(nome))?.div ?? null;
-    if (daMesmaClasse()) { // a build importada já traz os bônus de missão: marca os que estão nela. O que não está pode ser só build antiga, então nada é desmarcado.
+    if (daBuildDeAgora()) { // a build importada já traz os bônus de missão: marca os que estão nela. O que não está pode ser só build antiga, então nada é desmarcado.
       const { quests } = JSON.parse(await fs.promises.readFile(path.join(__dirname, 'dados', 'arvore.json'), 'utf8')), tem = new Set(r.bonus);
       campanha.passivas(quests.map((q) => ({ area: q.area, nome: q.nome, tem: tem.has(q.no) || undefined })), r.pontosDeArma, true);
       mandar('campanha', campanha.ver());
@@ -630,7 +639,7 @@ function iniciar() {
   try { fs.rmSync(path.join(DADOS, 'overlay.log'), { force: true }); } catch {}
   mercado = mercadoMod.criar({ fetch: (u, o) => net.fetch(u, o), pasta: CACHE, versao: app.getVersion(), config: cfg, log });
   calculo = calculoMod.criar({ config: cfg, pastaMotor: path.join(__dirname, 'motor-pob'), pastaBuilds: path.join(app.getPath('documents'), 'Path of Building (PoE2)', 'Builds'), aoMudar: (e) => { if (e.erro) log(`calculo: ${e.erro}`); if (e.fase === 'lendo-build') melhorias.esquecer(); mandar('calculo', e); }, log, trocas: trocasMod.criar(path.join(DADOS, 'trocas.json')),
-    noJogo });
+    noJogo: (b) => campanha?.nivelDe(b) });
   setInterval(() => { if (cfg().pob.ligado && calculo.ligado() && !['lendo-build', 'abrindo'].includes(calculo.estado().fase)) calculo.garantirBuild().catch(() => {}); }, 5000); // salvou de novo no Path of Building ou subiu de nível: relê sozinho
   melhorias = melhoriasMod.criar({ mercado, calculo, destaque: calculoMod.destaque, log });
   atualizador = atualizarMod.criar({
@@ -645,7 +654,7 @@ function iniciar() {
     aoMudar: (e) => { mandar('novidade', e); if (ajustes) ajustes.webContents.send('novidade', e); },
   });
   try { atualizador.recuperar(); } catch (e) { log(`atualizar: ${e.message}`); }
-  campanha = campanhaMod.criar({ dados: JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'campanha.json'), 'utf8')), arquivoProgresso: path.join(DADOS, 'progresso.json') });
+  campanha = campanhaMod.criar({ dados: JSON.parse(fs.readFileSync(path.join(__dirname, 'dados', 'campanha.json'), 'utf8')), arquivoProgresso: path.join(DADOS, 'progresso.json'), marcas: marcasDasBuilds });
   usarIdioma(idioma());
   ligarPedidos(); criarJanelas(); criarTray();
   win.on('pronto', (e) => { temLeitor = e.leitor; if (!e.leitor) aviso('Windows has no English text reader. Add English (United States) in Settings > Time & language.'); });

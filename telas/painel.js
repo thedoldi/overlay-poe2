@@ -506,6 +506,16 @@ function contaDePontos(p) {
     el('p', {}, p.onde.length * 2 <= p.faltam ? 'They come from:' : 'They come from some of these:', ` ${p.onde.map((o) => `${o.nome} (${T(`Act ${o.ato}`)})`).join(', ')}.`));
 }
 let verFeitas = false, atoAberto = null; // ato escolhido nas barras; null = o ato em que você está
+// O registro do jogo também mostra quem está no seu grupo: diz de quem são estas marcas e deixa corrigir
+let trocandoPersonagem = false;
+function quemJoga(c) {
+  const dizer = (p, sim) => () => { trocandoPersonagem = false; overlay.acao('personagem', { chave: p.chave, sim }); }, outros = c.personagens.filter((p) => !p.aqui), novo = c.personagens.find((p) => p.perguntar);
+  const nome = (p) => `${p.nome}, level ${p.nivel}`;
+  if (novo) return el('div', { class: 'quem' }, el('p', {}, 'Is this character yours? ', el('b', {}, nome(novo))), el('div', { class: 'linha-botoes' }, el('button', { class: 'forte', onclick: dizer(novo, true) }, 'Yes, it is mine'), el('button', { onclick: dizer(novo, false) }, 'No, it is someone else')));
+  if (!c.personagem && !outros.length) return null;
+  return [el('p', { class: 'fraco' }, c.personagem ? `Character: ${c.personagem}` : 'Character not identified yet.', outros.length > 0 && [' ', el('button', { class: 'ligacao', onclick: () => { trocandoPersonagem = !trocandoPersonagem; desenhar(); } }, 'Change')]),
+    trocandoPersonagem && el('div', { class: 'linha-botoes' }, outros.slice(0, 8).map((p) => el('button', { onclick: dizer(p, true) }, nome(p))))];
+}
 function verCampanha() {
   const c = est.campanha;
   if (!c) return el('p', { class: 'fraco' }, 'Waiting for the game…');
@@ -517,7 +527,7 @@ function verCampanha() {
   const tarefa = (x, ato) => el('button', { class: `tarefa${x.aqui ? ' aqui' : ''}`, onclick: () => overlay.acao('marcar', x.id), title: x.feita ? 'Click to unmark' : 'Mark as done' }, el('i', {}, x.feita ? '✓' : ''),
     el('div', {}, el('b', {}, nome(x), ato && el('small', {}, `Act ${x.ato}`)), jaFeita(x.prova), x.onde && el('p', { class: 'fraco' }, x.onde), passos(x), x.nota && el('p', { class: 'fraco' }, x.nota), x.premio && el('em', {}, x.premio)));
   const out = [el('h2', {}, a ? a.nome : 'Campaign', el('small', {}, a ? `Act ${c.ato} · area level ${a.nivel}${c.nivel ? ` · you are ${c.nivel}` : ''}` : 'Enter an area to follow the guide.'))];
-  out.push(botaoLerArvore());
+  out.push(quemJoga(c), botaoLerArvore());
   out.push(el('div', { class: 'atos' }, c.atos.map((x) => el('button', { class: `ato${x.ato === (atoAberto || c.ato) ? ' sim' : ''}`, onclick: () => { atoAberto = x.ato === c.ato ? null : x.ato; desenhar(); }, title: x.faltam ? `${x.faltam} permanent rewards missing` : 'No permanent reward missing' },
     el('span', {}, `Act ${x.ato}`), el('b', { class: x.pct === 100 ? 'bom' : '' }, `${x.pct}%`), el('progress', { max: 100, value: x.pct })))));
   if (a) out.push(el('div', { class: 'guia' }, passos(a)));
