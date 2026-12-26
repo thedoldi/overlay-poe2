@@ -92,8 +92,30 @@ test('campanha: diz de quais quests podem ser os pontos que faltam', () => {
 });
 test('campanha: quest de pontos marcada depois da leitura pede outra leitura, sem dizer que falta', () => {
   const c = criar({ dados, arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
-  c.evento({ area: 'G4_town' }); c.passivas([], 12); assert.equal(c.ver().pontos.faltam, 0);
+  c.evento({ area: 'G4_town' }); c.passivas([], 12); assert.equal(c.ver().pontos.faltam, 0); c.evento({ area: 'G4_4_3' });
   c.marcar('G4_4_3');
   assert.deepEqual([c.ver().pontos.velha, c.ver().atos[3].lista.find((a) => a.id === 'G4_4_3').prova], [true, { tipo: 'contra' }]);
   c.passivas([], 14); assert.deepEqual([c.ver().pontos.faltam, c.ver().atos[3].lista.find((a) => a.id === 'G4_4_3').prova], [0, null]);
+});
+
+test('campanha: marcar algo de um ato aonde ainda não chegou avisa na hora', () => {
+  const arquivoProgresso = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json'), c = criar({ dados, arquivoProgresso });
+  const prova = (id) => c.ver().atos.flatMap((a) => a.lista).find((a) => a.id === id).prova;
+  c.marcar('G5_7'); assert.equal(prova('G5_7'), null); c.marcar('G5_7'); // sem registro nenhum, não acusa
+  c.evento({ nivel: 55, personagem: 'Zed (Stormweaver)' }); c.evento({ area: 'G4_11_2' }); c.passivas([], 16);
+  for (const id of ['G5_5', 'G5_6', 'G5_7', 'X_vorana']) { c.marcar(id); assert.deepEqual(prova(id), { tipo: 'longe', ato: dados.atos.find((a) => a.areas.some((x) => x.ids[0] === id)).ato }); }
+  assert.deepEqual([c.ver().atos[4].pct, c.ver().pontos.faltam], [0, 0]); // não contam como feitas nem cobram pontos
+  c.passivas([], 16); assert.equal(prova('G5_6').tipo, 'longe'); assert.equal(c.ver().pontos.faltam, 0);
+  c.marcar('G5_7'); assert.equal(prova('G5_7'), null); // desmarcou o que não fez: sem aviso
+  c.evento({ area: 'G5_5' }); assert.deepEqual([prova('G5_5'), prova('G5_6')], [null, { tipo: 'longe', nome: 'The Grand Arena' }]);
+  c.evento({ area: 'G5_6' }); assert.deepEqual(prova('G5_6'), { tipo: 'contra' }); // entrou lá, mas os 2 pontos ainda não apareceram
+  c.passivas([], 18); assert.equal(prova('G5_6'), null);
+  assert.equal(criar({ dados, arquivoProgresso }).ver().ato > 0, true);
+  c.evento({ area: 'MapAlpineRidge' }); c.marcar('G6_6_1'); assert.equal(prova('G6_6_1'), null);
+});
+test('campanha: soma que não fecha só acusa quest quando não há dúvida de qual é', () => {
+  const c = criar({ dados, arquivoProgresso: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ov-')), 'p.json') });
+  const vermelhas = () => c.ver().atos.flatMap((a) => a.lista).filter((a) => a.prova?.tipo === 'contra').map((a) => a.id);
+  c.evento({ area: 'G5_6' }); for (const id of ['G1_11', 'G1_13_1', 'G2_4_1', 'G5_6']) c.marcar(id);
+  c.passivas([], 6); assert.deepEqual(vermelhas(), []); // falta uma de quatro: não dá para saber qual, o quadro dos pontos avisa
 });

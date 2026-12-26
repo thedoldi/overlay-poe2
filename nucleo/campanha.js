@@ -43,11 +43,28 @@ function criar({ dados, arquivoProgresso }) {
   // quest estava marcada
   const provas = () => (feitas()._provas ||= {}), desmarcadas = new Set();
   const provada = (id) => provas()[id] === 'arvore' || !!achar(provas()[id]);
+  // até onde este personagem chegou: a área mais adiantada em que o registro do jogo mostrou ele, ou de onde veio uma recompensa lida.
+  // -1 = não se sabe, e aí nada é avisado
+  const ordem = (id) => areas.indexOf(achar(id));
+  const longe = () => Math.max(ordem(feitas()._longe), ...Object.entries(provas()).map(([id, p]) => (id.startsWith('X_') ? -1 : p === 'arvore' ? ordem(id) : ordem(p))));
+  function alem(a) { // marcada numa área aonde ele ainda não chegou
+    const l = longe();
+    if (l < 0 || a.cidade || a.ato < areas[l].ato) return false;
+    return a.ato > areas[l].ato || (!a.id.startsWith('X_') && areas.indexOf(a) > l);
+  }
+  // a soma da última leitura não cobre todas as marcadas: acusa a que foi marcada depois dela, ou todas as sem prova quando a conta não deixa dúvida
+  function semPontos(a) {
+    const l = feitas()._pontos;
+    if (!l || !dePontos(a) || provas()[a.id] === 'arvore') return false;
+    const m = marcadasDePontos().filter((x) => !alem(x)), faltam = m.length * 2 - l.tem;
+    return faltam > 0 && (!l.marcadas.includes(a.id) || m.filter((x) => provas()[x.id] !== 'arvore').length * 2 <= faltam);
+  }
   function prova(a) {
-    const p = provas()[a.id], l = feitas()._pontos;
-    if (feitas()[a.id]) return p === 'falta' || p === 'negada' || (dePontos(a) && l && !l.marcadas.includes(a.id) && l.tem < marcadasDePontos().length * 2) ? { tipo: 'contra' } : null;
+    const p = provas()[a.id];
+    if (feitas()[a.id] && p !== 'arvore' && alem(a)) return a.ato > areas[longe()].ato ? { tipo: 'longe', ato: a.ato } : { tipo: 'longe', nome: a.nome };
+    if (feitas()[a.id]) return p === 'falta' || p === 'negada' || semPontos(a) ? { tipo: 'contra' } : null;
     if (p === 'arvore' || p === 'negada') return { tipo: p };
-    return achar(p) ? { tipo: 'area', nome: achar(p).nome } : desmarcadas.has(`${estado.personagem} ${a.id}`) ? { tipo: 'marcada' } : null;
+    return achar(p) ? { tipo: 'area', nome: achar(p).nome } : desmarcadas.has(`${estado.personagem} ${a.id}`) && !alem(a) ? { tipo: 'marcada' } : null;
   }
   // Pontos: cada nível dá 1 e cada quest de pontos dá 2. O jogo mostra o total das quests entre parênteses, ao lado de Weapon Set, então
   // o total que você tem é (nível - 1) + esse número, usados ou não. O que você deveria ter: as quests de todos os atos de antes e as
@@ -56,9 +73,10 @@ function criar({ dados, arquivoProgresso }) {
   function contarPontos(ato) {
     const l = feitas()._pontos;
     if (!l) return null;
-    const contam = areas.filter((a) => dePontos(a) && (a.ato < ato || feitas()[a.id])), deve = Math.max(l.tem, contam.length * 2), faltam = deve - l.tem, doNivel = estado.nivel ? estado.nivel - 1 : 0;
-    const semMarca = contam.filter((a) => !feitas()[a.id]), suspeitas = semMarca.length * 2 >= faltam ? semMarca : contam;
-    return { tem: l.tem, deve, faltam, doNivel, lidoEm: l.em, velha: faltam > 0 && marcadasDePontos().some((a) => !l.marcadas.includes(a.id)), onde: faltam ? suspeitas.map((a) => ({ nome: a.nome, ato: a.ato })) : [] };
+    const contam = areas.filter((a) => dePontos(a) && (a.ato < ato || (feitas()[a.id] && !alem(a)))), deve = Math.max(l.tem, contam.length * 2), faltam = deve - l.tem, doNivel = estado.nivel ? estado.nivel - 1 : 0;
+    // de quais podem ser: primeiro as sem marca, depois as que nenhuma leitura confirmou
+    const serve = (l2) => l2.length * 2 >= faltam, semMarca = contam.filter((a) => !feitas()[a.id]), semProva = contam.filter((a) => provas()[a.id] !== 'arvore'), suspeitas = [semMarca, semProva, contam].find(serve) || contam;
+    return { tem: l.tem, deve, faltam, doNivel, lidoEm: l.em, velha: faltam > 0 && contam.some((a) => feitas()[a.id] && !l.marcadas.includes(a.id)), onde: faltam ? suspeitas.map((a) => ({ nome: a.nome, ato: a.ato })) : [] };
   }
   const ficha = (a) => ({ ...a, feita: !!feitas()[a.id], prova: prova(a) });
 
@@ -74,7 +92,8 @@ function criar({ dados, arquivoProgresso }) {
   function evento(e) {
     if (e.nivel) { estado.nivel = e.nivel; estado.personagem = e.personagem; }
     if (e.area) {
-      const a = achar(e.area);
+      const a = achar(e.area), fim = /^Map/.test(e.area) ? areas.findLast((x) => !x.id.startsWith('X_')) : null; // mapa = campanha terminada
+      const la = fim || a; if (la && areas.indexOf(la) > ordem(feitas()._longe)) { feitas()._longe = la.id; salvar(); }
       if (a) { estado.atual = a.id; estado.desconhecida = null; if (!a.cidade && !a.opcional) marcarAnteriores(a); } else estado.desconhecida = e.area;
     }
   }
@@ -109,10 +128,10 @@ function criar({ dados, arquivoProgresso }) {
     }
     // os pontos de arma não têm ícone, só a soma: dá certeza apenas quando ela fecha com todas as quests até onde você chegou
     if (pontos != null) {
-      const longe = Math.max(areas.indexOf(achar(estado.atual)), ...areas.map((a, i) => (feitas()[a.id] && !a.id.startsWith('X_') ? i : -1)));
-      const ate = (limite) => areas.filter((a, i) => i <= limite && dePontos(a)), noAto = areas.findLastIndex((a) => a.ato === areas[longe]?.ato);
+      const la = longe(), chegou = Math.max(ordem(estado.atual), la >= 0 ? la : Math.max(...areas.map((a, i) => (feitas()[a.id] && !a.id.startsWith('X_') ? i : -1))));
+      const ate = (limite) => areas.filter((a, i) => i <= limite && dePontos(a)), noAto = areas.findLastIndex((a) => a.ato === areas[chegou]?.ato);
       // a ordem das áreas dentro de um ato é livre: a soma também pode fechar com o ato inteiro
-      const daSoma = pontos > ate(longe).length * 2 && pontos === ate(noAto).length * 2 ? ate(noAto) : ate(longe);
+      const daSoma = pontos > ate(chegou).length * 2 && pontos === ate(noAto).length * 2 ? ate(noAto) : ate(chegou);
       if (pontos > 0 && pontos === daSoma.length * 2) for (const a of daSoma) feito(a.id);
       if (!sozinho) feitas()._pontos = { tem: pontos, em: Date.now(), marcadas: marcadasDePontos().map((a) => a.id) };
       r.pontos = { tem: pontos, de: daSoma.length * 2 };
@@ -140,7 +159,7 @@ function criar({ dados, arquivoProgresso }) {
       const atos = dados.atos.map(({ ato: n }) => {
         const doAto = areas.filter((a) => a.ato === n && !a.cidade), contam = doAto.filter((a) => !a.opcional || a.premio);
         return {
-          ato: n, pct: Math.floor((contam.filter((a) => feitas()[a.id]).length / contam.length) * 100), faltam: contam.filter((a) => a.premio && !feitas()[a.id]).length,
+          ato: n, pct: Math.floor((contam.filter((a) => feitas()[a.id] && !['longe', 'contra'].includes(prova(a)?.tipo)).length / contam.length) * 100), faltam: contam.filter((a) => a.premio && !feitas()[a.id]).length,
           lista: doAto.map((a) => ({ ...ficha(a), aqui: a === atual })),
         };
       });
