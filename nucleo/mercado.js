@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { Limite } = require('./limite.js');
 const { lerMod } = require('./item.js');
+const { importancia } = require('./importancia.js');
+const totais = require('./totais.js');
 
 const NINJA = 'https://poe.ninja/poe2/api/economy';
 const TRADE = 'https://www.pathofexile.com/api/trade2';
@@ -22,8 +24,6 @@ const DA_ARMA = /^(#% increased physical damage|adds # to # (physical|fire|cold|
 const DA_ARMADURA = /^(#% increased (armour|evasion|energy shield).*|# to (armour|evasion rating|maximum energy shield))$/;
 const SEM_VALOR = /(light radius|stun threshold|reduced attribute requirements|^# to accuracy rating$)/;
 
-// Mods que quase não mudam o preço: aparecem nos filtros, mas desligados. Exigir um deles só esconde itens iguais ou melhores.
-const FRACO = /(per enemy killed|stun (buildup|duration|recovery)|thorns damage|life regeneration per second|^#% (reduced|increased) (poison|bleeding|ignite|chill|freeze|shock) duration on you)/;
 // Nestes a base muda o que o item faz além dos números (habilidade própria), então a busca fica sempre na mesma base.
 const PRESO_NA_BASE = /^(weapon\.(staff|wand|sceptre|trap|talisman)|armour\.quiver|jewel|flask|map|sanctum)/;
 const POUCOS = 5, QUASE_NENHUM = 3; // menos de 5 anúncios: procura mais solto; menos de 3: não dá para dizer o preço
@@ -31,8 +31,9 @@ const POUCOS = 5, QUASE_NENHUM = 3; // menos de 5 anúncios: procura mais solto;
 const chaveNome = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 const chaveMod = (s) => String(s).toLowerCase().replace(/ \(local\)$/, '').replace(/[+-]#/g, '#').replace(/\s+/g, ' ').trim();
 const paraBaixo = (v) => (Math.abs(v) >= 10 ? Math.floor(v) : Math.floor(v * 100) / 100);
-// "+3 to Level" só existe em número inteiro: o mínimo é 3, nunca 2.7. Porcentagem e valor por segundo podem ter casa decimal
-const soInteiro = (f) => f.tipo === 'mod' && Number.isInteger(f.valor) && Math.abs(f.valor) < 10 && !/%|per second/.test(f.texto);
+// "+3 to Level" só existe em número inteiro: o mínimo é 3, nunca 2.7. Porcentagem pequena também é inteira (9% vira 8%, 1% fica 1%); roubo de vida, crítico da arma e valor por segundo têm casa decimal
+const inteiro = (f) => f.tipo === 'mod' && Number.isInteger(f.valor) && !/per second|leech|\+\d+% to critical/i.test(f.texto);
+const soInteiro = (f) => (!inteiro(f) ? paraBaixo : Math.abs(f.valor) >= 10 ? Math.floor : /%/.test(f.texto) ? Math.round : Math.ceil);
 
 // Preço provável a partir dos anúncios mais baratos. Um vendedor conta uma vez só. Um anúncio sozinho muito abaixo dos
 // outros costuma ser isca: ele é pulado quando o seguinte custa mais de 40% a mais.
@@ -162,8 +163,17 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     return { ids: (certos.length ? certos : r.achou).map((x) => x.id), valor: media };
   }
 
+  // Quem compra soma as resistências: 40 de fogo vale o mesmo que 20 de fogo e 20 de frio. Uma linha só, contando também o implícito e as runas.
+  const ELEMENTAL = /^#% to ((fire|cold|lightning)( and (fire|cold|lightning))?|all elemental) resistances?$/;
+  function somarResistencias(filtros, item) {
+    const linhas = filtros.filter((f) => f.tipo === 'mod' && ELEMENTAL.test(chaveMod(lerMod(f.texto).molde)));
+    if (!linhas.length) return;
+    const valor = totais.somar(item.mods.map((m) => m.texto), 'resistencias');
+    filtros.splice(filtros.indexOf(linhas[0]), 1, { tipo: 'mod', soma: true, ids: ['pseudo.pseudo_total_elemental_resistance'], texto: 'Total elemental resistance', valor, peso: valor >= 50 ? 2 : 1 });
+    for (const l of linhas.slice(1)) filtros.splice(filtros.indexOf(l), 1);
+  }
   // ficha = DPS e defesa calculados pelo Path of Building; sem ela, valem os números escritos no item
-  async function preparar(item, ficha) {
+  async function preparar(item, ficha, { somar = true } = {}) {
     const [indice, bases] = [await indiceDeMods(), await listaDeBases()];
     const nomeInteiro = `${item.nome} ${item.base}`;
     const base = bases.find((b) => b === item.base) || bases.find((b) => nomeInteiro.includes(b)) || null;
@@ -179,11 +189,12 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
       const k = chaveMod(mod.molde);
       if (SEM_VALOR.test(k) || (arma && filtros.length && DA_ARMA.test(k)) || (armadura && DA_ARMADURA.test(k))) continue;
       const m = acharMod(indice, mod, arma || armadura);
-      if (m) filtros.push({ tipo: 'mod', ids: m.ids, texto: mod.texto, valor: m.valor, fraco: FRACO.test(k) || cat === 'map.waystone' });
+      if (m) filtros.push({ tipo: 'mod', ids: m.ids, texto: mod.texto, valor: m.valor, peso: cat === 'map.waystone' ? 0 : importancia(k) });
     }
-    if (filtros.some((x) => !x.fraco)) for (const x of filtros) x.desligado = x.fraco; // só os fracos no item: aí valem eles
+    if (somar && /^(armour|accessory)\./.test(cat)) somarResistencias(filtros, item);
+    if (filtros.some((x) => x.peso !== 0)) for (const x of filtros) x.desligado = x.peso === 0; // só os fracos no item: aí valem eles
     // o implícito é da base; procurando em qualquer base do mesmo tipo, ele vira filtro. Se o site não o conhece, a busca não sai da base
-    const implicitos = item.mods.filter((m) => m.tipo === 'implicit').map((m) => acharMod(indice, { ...m, molde: m.molde.replace(/^#% chance to daze on hit$/, 'dazes on hit') }, false)?.ids.filter((id) => id.startsWith('implicit.')));
+    const implicitos = item.mods.filter((m) => m.tipo === 'implicit' && !(filtros.some((x) => x.soma) && ELEMENTAL.test(chaveMod(m.molde)))).map((m) => acharMod(indice, { ...m, molde: m.molde.replace(/^#% chance to daze on hit$/, 'dazes on hit') }, false)?.ids.filter((id) => id.startsWith('implicit.')));
     const podeAmpliar = !!base && ['Rare', 'Magic'].includes(item.raridade) && /^(weapon|armour|accessory)\./.test(cat) && !PRESO_NA_BASE.test(cat) && filtros.length > 0 && implicitos.every((i) => i?.length);
     if (podeAmpliar) filtros.push({ tipo: 'base', texto: base, solto: true });
     const soBase = item.raridade === 'Normal' && item.equipamento;
@@ -194,19 +205,16 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     return p;
   }
 
-  // ajustes: [{ ligado, min }], um por filtro. faltando = quantos mods o anúncio pode não ter
-  function montarBusca(p, ajustes, { faltando = 0, comVendaPessoal = false } = {}) {
+  // ajustes: [{ ligado, min }], um por filtro
+  function montarBusca(p, ajustes, { comVendaPessoal = false } = {}) {
     const { item, base } = p;
     const usados = p.filtros.map((f, i) => ({ ...f, ...ajustes[i] })).filter((f) => f.ligado);
     const mods = usados.filter((f) => f.tipo === 'mod');
     const daBase = p.filtros.findIndex((f) => f.tipo === 'base'), ampla = !!base && daBase >= 0 && !ajustes[daBase]?.ligado; // ampla: qualquer base do mesmo tipo
     const filtro = (id, min) => ({ id, disabled: false, ...(min != null && { value: { min } }) });
     const stats = [];
-    if (faltando > 0 && mods.length > 1) stats.push({ type: 'count', value: { min: Math.max(1, mods.length - faltando) }, filters: mods.flatMap((m) => m.ids.map((id) => filtro(id, m.min))) });
-    else {
-      stats.push({ type: 'and', filters: mods.filter((m) => m.ids.length === 1).map((m) => filtro(m.ids[0], m.min)) });
-      for (const m of mods.filter((x) => x.ids.length > 1)) stats.push({ type: 'count', value: { min: 1 }, filters: m.ids.map((id) => filtro(id, m.min)) });
-    }
+    stats.push({ type: 'and', filters: mods.filter((m) => m.ids.length === 1).map((m) => filtro(m.ids[0], m.min)) });
+    for (const m of mods.filter((x) => x.ids.length > 1)) stats.push({ type: 'count', value: { min: 1 }, filters: m.ids.map((id) => filtro(id, m.min)) });
     if (ampla && p.implicitos.length) stats.push(...p.implicitos.map((ids) => ({ type: 'count', value: { min: 1 }, filters: ids.map((id) => filtro(id)) })));
     const query = { status: { option: comVendaPessoal ? 'available' : 'securable' }, stats, filters: {} };
     if (item.raridade === 'Unique' && item.nome !== item.base) query.name = item.nome;
@@ -231,7 +239,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
 
   // a busca de um item sugerido, com tudo o que ele tem já preenchido no site: categoria, defesa ou DPS, cada mod, nível e preço máximo
   async function buscaCheia({ base, nome, filtros: f }) {
-    const p = await preparar({ nome, base, categoria: f.categoria, raridade: f.raridade, corrompido: f.corrompido, mods: f.mods.map((m) => lerMod(m.texto, m.tipo)) }, f.ficha);
+    const p = await preparar({ nome, base, categoria: f.categoria, raridade: f.raridade, corrompido: f.corrompido, mods: f.mods.map((m) => lerMod(m.texto, m.tipo)) }, f.ficha, { somar: false });
     p.filtros = p.filtros.filter((x) => x.tipo !== 'base');
     if (!p.filtros.length) return null;
     for (const x of p.filtros) x.desligado = false;
@@ -267,7 +275,6 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
       fonte: 'trade', ref: p.ref, total: achado.total || 0, div: e?.div ?? null, preco: e ? texto(e.div) : null, incerto: !!e?.incerto,
       faixa: e && texto(e.min) !== texto(e.max) ? `${texto(e.min)} to ${texto(e.max)}` : null,
       anuncios: anuncios.map((a) => a.texto), vendaPessoal: !!opcoes?.comVendaPessoal,
-      iguais: opcoes?.faltando ? { de: p.filtros.filter((f, i) => f.tipo === 'mod' && ajustes[i].ligado).length, faltando: opcoes.faltando } : null, // "5 de 7 mods"
       filtros: p.filtros.map((f, i) => ({ texto: f.texto, base: f.tipo === 'base', valor: f.valor, ...ajustes[i] })),
       link: `${PAGINA}/${encodeURIComponent(l)}/${encodeURIComponent(achado.id)}`,
     };
@@ -288,26 +295,38 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   }
   const linkDaBusca = async (busca) => `${PAGINA}/${encodeURIComponent(await liga())}?q=${encodeURIComponent(JSON.stringify(busca))}`;
 
-  const ajustesCom = (p, fator, ampla = false) => p.filtros.map((f) => ({ ligado: !f.desligado && !(f.solto && ampla), min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : (soInteiro(f) ? Math.ceil : paraBaixo)(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
+  const ajustesCom = (p, fator, ampla = false) => p.filtros.map((f) => ({ ligado: !f.desligado && !(f.solto && ampla), min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : soInteiro(f)(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
 
   async function buscarNoTrade(item, ficha, aviso) {
     await moedas().catch(() => {}); // para converter os preços dos anúncios
-    const p = await preparar(item, ficha), b = config().busca, nMods = p.filtros.filter((f) => f.tipo === 'mod' && !f.desligado).length, tem = (r) => (r.div == null ? 0 : r.total);
+    const p = await preparar(item, ficha), b = config().busca, tem = (r) => (r.div == null ? 0 : r.total);
     const mesma = await executar(p, ajustesCom(p, b.fator), {}, aviso);
     if (tem(mesma) >= POUCOS) return mesma;
     // poucos na mesma base: itens iguais ou melhores de outra base do mesmo tipo também dizem quanto este vale
     const mapa = p.filtros.some((f) => f.tipo === 'mapa'); // Waystone não tem outra base: afrouxa os números
     const ampla = p.filtros.some((f) => f.solto) ? await executar(p, ajustesCom(p, mapa ? b.fatorFolgado : b.fator, true), {}, aviso) : null;
     const melhor = ampla && tem(ampla) >= tem(mesma) ? ampla : mesma;
-    if (tem(melhor) >= QUASE_NENHUM) return melhor;
-    const solta = { ...(await executar(p, ajustesCom(p, mapa ? b.fatorFolgado * 0.8 : b.fatorFolgado, true), { faltando: nMods >= 5 ? 2 : nMods >= 2 ? 1 : 0, comVendaPessoal: true }, aviso)), folgada: true };
-    return tem(melhor) ? semCerteza(melhor, solta) : semCerteza(solta);
+    if (tem(melhor) >= QUASE_NENHUM) return melhor; // três com tudo dizem mais do que cem sem um dos mods
+    // um, dois ou nenhum: tira um mod por vez, do que menos pesa no preço para o que mais pesa, como quem procura à mão
+    const fila = p.filtros.filter((f) => f.tipo === 'mod' && !f.desligado).sort((x, y) => x.peso - y.peso), fica = p.filtros.some((f) => f.tipo === 'equip' || f.tipo === 'mapa') ? 0 : 1;
+    let solta = null;
+    for (let sem = fila.length > 4 && !tem(melhor) ? 2 : 1, n = 0; n < 3 && fila.length - sem >= fica; sem++, n++) {
+      const fora = fila.slice(0, sem), aj = ajustesCom(p, b.fatorFolgado, true).map((a, i) => (fora.includes(p.filtros[i]) ? { ...a, ligado: false } : a));
+      const r = { ...(await executar(p, aj, {}, aviso)), folgada: true, iguais: { de: fila.length, faltando: sem }, tirouForte: fora.some((f) => f.peso >= 2) };
+      if (tem(r) > tem(solta || { div: null })) solta = r;
+      if (tem(r) >= POUCOS) break;
+    }
+    if (!solta && !tem(melhor)) return semCerteza({ ...(await executar(p, ajustesCom(p, mapa ? b.fatorFolgado * 0.8 : b.fatorFolgado, true), { comVendaPessoal: true }, aviso)), folgada: true });
+    if (!solta || tem(solta) <= tem(melhor)) return semCerteza(melhor);
+    if (tem(solta) < QUASE_NENHUM) return semCerteza(solta);
+    // os com tudo o que o seu tem: poucos demais para dar o preço, mas mostram até onde pedem
+    const comTudo = tem(melhor) ? { total: melhor.total, pede: melhor.faixa || melhor.preco } : null;
+    return { ...solta, comTudo, divPedido: tem(melhor) ? melhor.div : null, aoMenos: solta.tirouForte };
   }
-  // Um ou dois anúncios não dizem quanto o item vale: o que eles pedem é só um pedido. O preço fica com o de itens um pouco piores, se houver.
-  function semCerteza(r, solta) {
+  // Um ou dois anúncios não dizem quanto o item vale: o que eles pedem é só um pedido.
+  function semCerteza(r) {
     if (r.div == null || r.total >= QUASE_NENHUM) return r;
-    const piso = solta?.div != null && solta.total >= POUCOS && solta.div < r.div ? solta : null;
-    return { ...r, fraca: true, pedido: r.preco, divPedido: r.div, piso: piso?.preco || null, div: piso?.div ?? null, preco: null };
+    return { ...r, fraca: true, pedido: r.preco, divPedido: r.div, div: null, preco: null };
   }
   async function refazer(ref, ajustes, aviso) {
     const p = buscas.get(ref);

@@ -14,7 +14,8 @@ function julgar({ equipamento, lugares, calculando, preco, procurando, objetivo 
     return { palavra: 'usar', motivo: 'ganho', ...melhor };
   }
   if (vende) return { palavra: 'vender', motivo: 'preco' };
-  if (preco?.fraca && preco.exPedido >= venderDe) return { palavra: 'conferir', motivo: 'duvida' };
+  // poucos anúncios com tudo o que ele tem, ou o preço é de itens sem um mod bom que ele tem: pode valer mais do que parece
+  if ((preco?.fraca && preco.exPedido >= venderDe) || (preco?.aoMenos && !(preco.exPedido < venderDe))) return { palavra: 'conferir', motivo: 'duvida' };
   if ((equipamento && calculando) || procurando) return { palavra: null };
   return { palavra: 'ignorar', motivo: !equipamento ? 'barato' : melhor ? (!melhor.dps && !melhor.ehp ? 'igual' : 'pior') : 'semLugar' };
 }

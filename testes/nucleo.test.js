@@ -153,11 +153,11 @@ test('Waystone: busca pelo nível e pelos bônus do mapa, não pelos mods dos mo
   assert.equal(r.total, 5); assert.ok(!r.fraca); assert.equal(r.preco, '7 ex');
   assert.deepEqual(r.filtros.map((f) => f.ligado), [true, true, true, false, false, false]);
 });
-function mercadoCom(responder) { // responder(busca) -> os preços em exalted
+function mercadoCom(responder, mais = []) { // responder(busca) -> os preços em exalted
   const buscas = [], ok = (j) => ({ ok: true, status: 200, headers: new Map(), json: async () => j }), base = siteFalso([]);
   let precos = [];
   const fetch = async (url, o) => {
-    if (url.includes('/data/stats')) return ok({ result: [{ id: 'explicit', entries: [{ id: 'explicit.vida', text: 'Gain # Life per enemy killed' }, { id: 'explicit.mana', text: 'Leeches #% of Physical Damage as Mana' }, { id: 'explicit.nivel', text: '# to Level of all Melee Skills' }] }, { id: 'implicit', entries: [{ id: 'implicit.daze', text: 'Dazes on Hit' }] }] });
+    if (url.includes('/data/stats')) return ok({ result: [{ id: 'explicit', entries: [{ id: 'explicit.vida', text: 'Gain # Life per enemy killed' }, { id: 'explicit.mana', text: 'Leeches #% of Physical Damage as Mana' }, { id: 'explicit.nivel', text: '# to Level of all Melee Skills' }, ...mais.map(([id, text]) => ({ id, text }))] }, { id: 'implicit', entries: [{ id: 'implicit.daze', text: 'Dazes on Hit' }] }] });
     if (url.includes('/data/items')) return ok({ result: [{ entries: [{ type: 'Hefty Quarterstaff' }] }] });
     if (url.includes('/search/')) { const b = JSON.parse(o.body).query; buscas.push(b); precos = responder(b); return ok({ id: 'x', total: precos.length, result: precos.map(String) }); }
     if (url.includes('/fetch/')) return ok({ result: precos.map((amount, i) => ({ listing: { price: { amount, currency: 'exalted' }, account: { name: `v${i}` } } })) });
@@ -168,7 +168,7 @@ function mercadoCom(responder) { // responder(busca) -> os preços em exalted
 test('preço: um anúncio caro na mesma base não vale mais que iguais ou melhores baratos de outra base', async () => {
   const { m, buscas } = mercadoCom((b) => (b.type ? [71] : [1, 1, 1, 2, 2, 3])), r = await m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
   assert.equal(r.preco, '1 ex'); assert.ok(!r.fraca); assert.equal(buscas.length, 2);
-  assert.deepEqual(r.filtros.map((f) => f.min), [70, 9.9, 6.91, 4, null]); // +4 de nível pede 4, não 3.6
+  assert.deepEqual(r.filtros.map((f) => f.min), [70, 9, 6.91, 4, null]); // +4 de nível pede 4, não 3.6
   const ids = (b) => b.stats.flatMap((s) => s.filters.map((f) => f.id));
   assert.deepEqual(ids(buscas[0]), ['explicit.mana', 'explicit.nivel']); // o mod fraco não entra
   assert.deepEqual(ids(buscas[1]), ['explicit.mana', 'explicit.nivel', 'implicit.daze']);
@@ -176,10 +176,23 @@ test('preço: um anúncio caro na mesma base não vale mais que iguais ou melhor
   assert.deepEqual(r.filtros.map((f) => [f.texto, f.ligado]), [['Physical DPS', true], ['Gain 11 Life per enemy killed', false], ['Leeches 7.68% of Physical Damage as Mana', true], ['+4 to Level of all Melee Skills', true], ['Hefty Quarterstaff', false]]);
   await m.refazer(r.ref, r.filtros.map((f) => ({ ligado: true, min: f.min }))); assert.equal(buscas.at(-1).type, 'Hefty Quarterstaff'); // ligar "mesma base" volta para ela
 });
-test('preço: com um anúncio só, não diz um valor; muitos na mesma base, não procura mais', async () => {
-  const so = mercadoCom((b) => (b.stats[0].type === 'count' ? [2, 2, 2, 2, 2] : [71])), r = await so.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
-  assert.deepEqual([r.fraca, r.preco, r.pedido, r.piso, r.total], [true, null, '71 ex', '2 ex', 1]);
-  const nada = mercadoCom((b) => (b.stats[0].type === 'count' ? [] : [71])), s = await nada.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
-  assert.deepEqual([s.fraca, s.div, s.piso], [true, null, null]);
+test('preço: com um anúncio só com tudo, tira o mod mais fraco e diz que pode valer mais; muitos na mesma base, não procura mais', async () => {
+  const mods = (b) => b.stats[0].filters.length;
+  const so = mercadoCom((b) => (mods(b) < 2 ? [2, 2, 2, 2, 2] : [71])), r = await so.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.deepEqual([r.fraca, r.preco, r.comTudo, r.iguais, r.aoMenos], [undefined, '2 ex', { total: 1, pede: '71 ex' }, { de: 2, faltando: 1 }, false]);
+  assert.deepEqual(so.buscas.at(-1).stats[0].filters.map((f) => f.id), ['explicit.nivel']); // saiu o roubo de mana, não o nível
+  const tres = mercadoCom((b) => (mods(b) < 2 ? [1, 1, 1, 1, 1] : [3, 6, 20])), t = await tres.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.deepEqual([t.total, tres.buscas.length, !!t.folgada], [3, 2, false]);
+  const nada = mercadoCom((b) => (mods(b) < 2 ? [] : [71])), s = await nada.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.deepEqual([s.fraca, s.div, s.pedido], [true, null, '71 ex']);
+  const forte = mercadoCom((b) => (b.filters.equipment_filters && mods(b) ? [] : [3, 3, 3, 3, 3])), f = await forte.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.deepEqual([f.preco, f.aoMenos, f.comTudo], ['3 ex', true, null]);
   const { m, buscas } = mercadoCom(() => [5, 5, 6, 6, 7]); assert.equal((await m.precificar(item.ler(CAJADO), {})).preco, '5 ex'); assert.equal(buscas.length, 1);
+});
+test('preço: resistências viram uma soma só, com o implícito, e porcentagem pequena não ganha casa decimal', async () => {
+  const { m, buscas } = mercadoCom(() => [5, 5, 6, 6, 7], [['explicit.fogo', '#% to Fire Resistance'], ['explicit.frio', '#% to Cold Resistance'], ['explicit.pen', 'Damage Penetrates #% Cold Resistance']]);
+  await m.precificar(item.ler('Item Class: Rings\nRarity: Rare\nA\nHefty Ring\n--------\nItem Level: 80\n--------\n+10% to Fire Resistance (implicit)\n--------\n+30% to Fire Resistance\n+20% to Cold Resistance'), {});
+  assert.deepEqual(buscas[0].stats[0].filters, [{ id: 'pseudo.pseudo_total_elemental_resistance', disabled: false, value: { min: 54 } }]);
+  await m.precificar(item.ler('Item Class: Jewels\nRarity: Rare\nB\nSapphire\n--------\nItem Level: 80\n--------\nDamage Penetrates 9% Cold Resistance'), {});
+  assert.deepEqual(buscas[1].stats[0].filters, [{ id: 'explicit.pen', disabled: false, value: { min: 8 } }]);
 });
