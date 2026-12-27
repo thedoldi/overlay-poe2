@@ -22,11 +22,16 @@ function objetivosDe({ categoria, ficha }) {
 
 const LIDERES = 3, PESO_DE_LIDER = 0.35; // só puxa uma busca o mod que rende pelo menos 35% do que rende o melhor
 const lideres = (mods) => mods.slice(0, LIDERES).filter((m) => m.nota >= mods[0].nota * PESO_DE_LIDER);
+// um mínimo entre o menor e o maior valor do mod; mod pequeno de número inteiro (+1 a +5 de nível) não ganha casa decimal
+function minimoEm(m, parte) {
+  const v = m.min + (m.max - m.min) * parte, inteiro = Number.isInteger(m.min) && Number.isInteger(m.max) && m.max < 10 && !/%/.test(m.texto || '%');
+  return inteiro ? Math.ceil(v) : Math.round(v * 10) / 10;
+}
 // mods: os que ajudam, do melhor para o pior, com .nota. O item precisa ter o líder e mais `quantos` dos outros.
 function buscaDoLider(filters, mods, lider, quantos) {
-  const outros = mods.filter((m) => m !== lider).slice(0, 8), min = (m, parte) => Math.round((m.min + (m.max - m.min) * parte) * 10) / 10, pede = Math.min(quantos, outros.length);
+  const outros = mods.filter((m) => m !== lider).slice(0, 8), pede = Math.min(quantos, outros.length);
   const stats = [{ type: 'and', filters: [{ id: lider.id, disabled: false, value: { min: lider.min } }] }];
-  if (pede > 0) stats.push({ type: 'count', value: { min: pede }, filters: outros.map((m) => ({ id: m.id, disabled: false, value: { min: min(m, 0.2) } })) });
+  if (pede > 0) stats.push({ type: 'count', value: { min: pede }, filters: outros.map((m) => ({ id: m.id, disabled: false, value: { min: minimoEm(m, 0.2) } })) });
   return { query: { status: { option: 'securable' }, stats, filters }, sort: { [`stat.${lider.id}`]: 'desc' } };
 }
 function buscaDoTotal(filters, chave) {
@@ -43,4 +48,4 @@ function quantoMuda(objetivo, mudancas) {
   const certos = mudancas.filter((m) => TOTAIS[objetivo].numeros.includes(m.chave));
   return { dif: Math.round(certos.reduce((s, m) => s + m.dif, 0)), de: certos.length === 1 ? Math.round(certos[0].antes) : null, para: certos.length === 1 ? Math.round(certos[0].depois) : null };
 }
-module.exports = { TOTAIS, objetivosDe, lideres, buscaDoLider, buscaDoTotal, perdas, quantoMuda, comDefesa };
+module.exports = { minimoEm, TOTAIS, objetivosDe, lideres, buscaDoLider, buscaDoTotal, perdas, quantoMuda, comDefesa };

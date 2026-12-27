@@ -31,6 +31,8 @@ const POUCOS = 5, QUASE_NENHUM = 3; // menos de 5 anúncios: procura mais solto;
 const chaveNome = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 const chaveMod = (s) => String(s).toLowerCase().replace(/ \(local\)$/, '').replace(/[+-]#/g, '#').replace(/\s+/g, ' ').trim();
 const paraBaixo = (v) => (Math.abs(v) >= 10 ? Math.floor(v) : Math.floor(v * 100) / 100);
+// "+3 to Level" só existe em número inteiro: o mínimo é 3, nunca 2.7. Porcentagem e valor por segundo podem ter casa decimal
+const soInteiro = (f) => f.tipo === 'mod' && Number.isInteger(f.valor) && Math.abs(f.valor) < 10 && !/%|per second/.test(f.texto);
 
 // Preço provável a partir dos anúncios mais baratos. Um vendedor conta uma vez só. Um anúncio sozinho muito abaixo dos
 // outros costuma ser isca: ele é pulado quando o seguinte custa mais de 40% a mais.
@@ -281,7 +283,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   }
   const linkDaBusca = async (busca) => `${PAGINA}/${encodeURIComponent(await liga())}?q=${encodeURIComponent(JSON.stringify(busca))}`;
 
-  const ajustesCom = (p, fator, ampla = false) => p.filtros.map((f) => ({ ligado: !f.desligado && !(f.tipo === 'base' && ampla), min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : paraBaixo(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
+  const ajustesCom = (p, fator, ampla = false) => p.filtros.map((f) => ({ ligado: !f.desligado && !(f.tipo === 'base' && ampla), min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : (soInteiro(f) ? Math.ceil : paraBaixo)(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
 
   async function buscarNoTrade(item, ficha, aviso) {
     await moedas().catch(() => {}); // para converter os preços dos anúncios

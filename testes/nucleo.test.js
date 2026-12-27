@@ -72,7 +72,7 @@ test('mercado: moeda, único e raro', async () => {
   assert.ok(q[0].endsWith('/Nova'));
   assert.equal(q[1].query.type, 'Warmonger Bow');
   assert.deepEqual(q[1].query.filters.equipment_filters.filters, { pdps: { min: 189 }, edps: { min: 54 } });
-  assert.deepEqual(q[1].query.stats[0].filters, [{ id: 'e.nivel', disabled: false, value: { min: 2.7 } }]);
+  assert.deepEqual(q[1].query.stats[0].filters, [{ id: 'e.nivel', disabled: false, value: { min: 3 } }]);
 });
 
 test('mercado: "reduced" vira "increased" negativo e o ajuste do painel vale na nova busca', async () => {
@@ -158,6 +158,7 @@ function mercadoCom(responder) { // responder(busca) -> os preços em exalted
 test('preço: um anúncio caro na mesma base não vale mais que iguais ou melhores baratos de outra base', async () => {
   const { m, buscas } = mercadoCom((b) => (b.type ? [71] : [1, 1, 1, 2, 2, 3])), r = await m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
   assert.equal(r.preco, '1 ex'); assert.ok(!r.fraca); assert.equal(buscas.length, 2);
+  assert.deepEqual(r.filtros.map((f) => f.min), [70, 9.9, 6.91, 4, null]); // +4 de nível pede 4, não 3.6
   const ids = (b) => b.stats.flatMap((s) => s.filters.map((f) => f.id));
   assert.deepEqual(ids(buscas[0]), ['explicit.mana', 'explicit.nivel']); // o mod fraco não entra
   assert.deepEqual(ids(buscas[1]), ['explicit.mana', 'explicit.nivel', 'implicit.daze']);

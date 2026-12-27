@@ -54,7 +54,7 @@ function montarBusca(pesos, regras, [quantos, parte] = EXIGENCIAS[2]) {
   }
   mods = mods.sort((a, b) => nota(b, regras.objetivo) - nota(a, regras.objetivo)).slice(0, Math.max(3, MODS_NA_BUSCA - prioridades.length));
   if (!mods.length && !porDps && !prioridades.length && !minimos.length) return null;
-  const min = (m) => Math.round((m.min + (m.max - m.min) * parte) * 10) / 10;
+  const min = (m) => rapida.minimoEm(m, parte);
   const outros = mods.length && quantos > 0
     ? { type: 'count', value: { min: Math.min(quantos, mods.length) }, filters: mods.map((m) => ({ id: m.id, disabled: false, value: { min: min(m) } })) }
     : null, stats = [...grupoDePrioridade(prioridades, regras), ...somas, outros].filter(Boolean);
