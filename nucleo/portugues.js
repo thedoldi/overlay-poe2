@@ -14,6 +14,7 @@ const PROPRIEDADES = {
   'Chance de Golpe Crítico': 'Critical Hit Chance', 'Ataques por Segundo': 'Attacks per Second', 'Tempo de Recarga': 'Reload Time', Armadura: 'Armour', 'Evasão': 'Evasion Rating',
   'Escudo de Energia': 'Energy Shield', 'Salvaguarda Rúnica': 'Runic Ward', 'Chance de Bloqueio': 'Block chance', 'Espaços de Patuás': 'Charm Slots', 'Espírito': 'Spirit',
   'Nível da Pedra-guia': 'Waystone Tier', Raio: 'Radius', Nota: 'Note', 'Nível da Área': 'Area Level',
+  'Tamanho de Grupos de Monstros': 'Pack Size', 'Chance de obtenção de Pedra-guia': 'Waystone Drop Chance', 'Raridade de Itens': 'Item Rarity', 'Raridade de Monstros': 'Monster Rarity', 'Efetividade dos Monstros': 'Monster Effectiveness',
 };
 const ESTADOS = { Corrompido: 'Corrupted', 'Corrompido Duas Vezes': 'Twice Corrupted', Espelhado: 'Mirrored', Santificado: 'Sanctified', 'Não Modificável': 'Unmodifiable', 'Item Rompido': 'Fractured Item' };
 // título de cada mod na cópia detalhada (Ctrl+Alt+C); a ordem importa: "de Prefixo" pode vir junto com "Rompido"

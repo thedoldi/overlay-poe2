@@ -172,18 +172,20 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     const f = { ...item, ...ficha };
     if (arma) for (const [k, t] of [['pdps', 'Physical DPS'], ['edps', 'Elemental DPS']]) if (f[k] >= 20) filtros.push({ tipo: 'equip', chave: k, texto: t, valor: f[k] });
     if (armadura) for (const [k, t] of [['ar', 'Armour'], ['ev', 'Evasion'], ['es', 'Energy Shield']]) if (f[k] >= 20) filtros.push({ tipo: 'equip', chave: k, texto: t, valor: f[k] });
+    // Waystone: quem compra olha o nível e os bônus do alto; os mods dos monstros ficam na lista, desligados
+    for (const b of item.mapa || []) filtros.push({ tipo: 'mapa', chave: b.chave, texto: b.nome, valor: b.valor, solto: b.chave === 'map_bonus' });
     for (const mod of item.mods) {
       if (['implicit', 'enchant', 'rune'].includes(mod.tipo)) continue;
       const k = chaveMod(mod.molde);
       if (SEM_VALOR.test(k) || (arma && filtros.length && DA_ARMA.test(k)) || (armadura && DA_ARMADURA.test(k))) continue;
       const m = acharMod(indice, mod, arma || armadura);
-      if (m) filtros.push({ tipo: 'mod', ids: m.ids, texto: mod.texto, valor: m.valor, fraco: FRACO.test(k) });
+      if (m) filtros.push({ tipo: 'mod', ids: m.ids, texto: mod.texto, valor: m.valor, fraco: FRACO.test(k) || cat === 'map.waystone' });
     }
     if (filtros.some((x) => !x.fraco)) for (const x of filtros) x.desligado = x.fraco; // só os fracos no item: aí valem eles
     // o implícito é da base; procurando em qualquer base do mesmo tipo, ele vira filtro. Se o site não o conhece, a busca não sai da base
     const implicitos = item.mods.filter((m) => m.tipo === 'implicit').map((m) => acharMod(indice, { ...m, molde: m.molde.replace(/^#% chance to daze on hit$/, 'dazes on hit') }, false)?.ids.filter((id) => id.startsWith('implicit.')));
     const podeAmpliar = !!base && ['Rare', 'Magic'].includes(item.raridade) && /^(weapon|armour|accessory)\./.test(cat) && !PRESO_NA_BASE.test(cat) && filtros.length > 0 && implicitos.every((i) => i?.length);
-    if (podeAmpliar) filtros.push({ tipo: 'base', texto: base });
+    if (podeAmpliar) filtros.push({ tipo: 'base', texto: base, solto: true });
     const soBase = item.raridade === 'Normal' && item.equipamento;
     if ((soBase || /Wombgift/.test(base || '')) && item.nivel) filtros.push({ tipo: 'nivel', texto: 'Item level', valor: item.nivel });
     const p = { ref: ++seq, item, base, soBase, filtros, implicitos };
@@ -220,7 +222,9 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     if (!item.corrompido && item.raridade !== 'Unique') outros.corrupted = { option: 'false' };
     if (Object.keys(tipo).length) query.filters.type_filters = { filters: tipo };
     if (Object.keys(equip).length) query.filters.equipment_filters = { filters: equip };
-    if (item.tier) query.filters.map_filters = { filters: { map_tier: { min: item.tier, max: item.tier } } };
+    const mapa = Object.fromEntries(usados.filter((f) => f.tipo === 'mapa' && f.min != null).map((f) => [f.chave, { min: f.min }]));
+    if (item.tier) mapa.map_tier = { min: item.tier, max: item.tier };
+    if (Object.keys(mapa).length) query.filters.map_filters = { filters: mapa };
     if (Object.keys(outros).length) query.filters.misc_filters = { filters: outros };
     return { query, sort: { price: 'asc' } };
   }
@@ -263,6 +267,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
       fonte: 'trade', ref: p.ref, total: achado.total || 0, div: e?.div ?? null, preco: e ? texto(e.div) : null, incerto: !!e?.incerto,
       faixa: e && texto(e.min) !== texto(e.max) ? `${texto(e.min)} to ${texto(e.max)}` : null,
       anuncios: anuncios.map((a) => a.texto), vendaPessoal: !!opcoes?.comVendaPessoal,
+      iguais: opcoes?.faltando ? { de: p.filtros.filter((f, i) => f.tipo === 'mod' && ajustes[i].ligado).length, faltando: opcoes.faltando } : null, // "5 de 7 mods"
       filtros: p.filtros.map((f, i) => ({ texto: f.texto, base: f.tipo === 'base', valor: f.valor, ...ajustes[i] })),
       link: `${PAGINA}/${encodeURIComponent(l)}/${encodeURIComponent(achado.id)}`,
     };
@@ -283,7 +288,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   }
   const linkDaBusca = async (busca) => `${PAGINA}/${encodeURIComponent(await liga())}?q=${encodeURIComponent(JSON.stringify(busca))}`;
 
-  const ajustesCom = (p, fator, ampla = false) => p.filtros.map((f) => ({ ligado: !f.desligado && !(f.tipo === 'base' && ampla), min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : (soInteiro(f) ? Math.ceil : paraBaixo)(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
+  const ajustesCom = (p, fator, ampla = false) => p.filtros.map((f) => ({ ligado: !f.desligado && !(f.solto && ampla), min: f.valor == null ? null : f.tipo === 'nivel' ? f.valor : (soInteiro(f) ? Math.ceil : paraBaixo)(f.valor < 0 ? f.valor / fator : f.valor * fator) }));
 
   async function buscarNoTrade(item, ficha, aviso) {
     await moedas().catch(() => {}); // para converter os preços dos anúncios
@@ -291,10 +296,11 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     const mesma = await executar(p, ajustesCom(p, b.fator), {}, aviso);
     if (tem(mesma) >= POUCOS) return mesma;
     // poucos na mesma base: itens iguais ou melhores de outra base do mesmo tipo também dizem quanto este vale
-    const ampla = p.filtros.some((f) => f.tipo === 'base') ? await executar(p, ajustesCom(p, b.fator, true), {}, aviso) : null;
+    const mapa = p.filtros.some((f) => f.tipo === 'mapa'); // Waystone não tem outra base: afrouxa os números
+    const ampla = p.filtros.some((f) => f.solto) ? await executar(p, ajustesCom(p, mapa ? b.fatorFolgado : b.fator, true), {}, aviso) : null;
     const melhor = ampla && tem(ampla) >= tem(mesma) ? ampla : mesma;
     if (tem(melhor) >= QUASE_NENHUM) return melhor;
-    const solta = { ...(await executar(p, ajustesCom(p, b.fatorFolgado, true), { faltando: nMods >= 5 ? 2 : nMods >= 2 ? 1 : 0, comVendaPessoal: true }, aviso)), folgada: true };
+    const solta = { ...(await executar(p, ajustesCom(p, mapa ? b.fatorFolgado * 0.8 : b.fatorFolgado, true), { faltando: nMods >= 5 ? 2 : nMods >= 2 ? 1 : 0, comVendaPessoal: true }, aviso)), folgada: true };
     return tem(melhor) ? semCerteza(melhor, solta) : semCerteza(solta);
   }
   // Um ou dois anúncios não dizem quanto o item vale: o que eles pedem é só um pedido. O preço fica com o de itens um pouco piores, se houver.

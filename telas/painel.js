@@ -32,6 +32,7 @@ const sinal = (v, casas) => (v > 0 ? '+' : v < 0 ? '−' : '') + n(Math.abs(v), 
 const cor = (v) => (v > 0 ? 'bom' : v < 0 ? 'ruim' : 'fraco');
 
 // ---------- aba Item ----------
+const comQuantos = (p) => p.iguais && `with ${p.iguais.de - p.iguais.faltando} of the ${p.iguais.de} mods`; // quantos mods os anúncios achados têm
 function verPreco() {
   const p = est.preco;
   if (!p) return el('p', { class: 'fraco' }, 'Looking for the price…');
@@ -39,12 +40,12 @@ function verPreco() {
   if (p.erro) return el('p', { class: 'ruim' }, p.erro);
   const out = [];
   if (p.possiveis) out.push(el('p', { class: 'fraco' }, p.possiveis.length ? 'Could be:' : 'No unique found for this base.'), el('table', {}, p.possiveis.map((u) => el('tr', {}, el('td', {}, u.nome), el('td', {}, u.preco)))));
-  else if (p.fraca) out.push(el('p', { class: 'preco duvida' }, 'Price unknown'), el('p', {}, p.total === 1 ? `Only 1 similar item for sale, asking ${p.pedido}. One ad alone does not tell the value.` : `Only ${p.total} similar items for sale, asking about ${p.pedido}. Too few to tell the value.`), p.piso && el('p', {}, `Items a little worse sell from ${p.piso}.`));
+  else if (p.fraca) out.push(el('p', { class: 'preco duvida' }, 'Price unknown'), el('p', {}, p.total === 1 ? `Only 1 similar item for sale, asking ${p.pedido}. One ad alone does not tell the value.` : `Only ${p.total} similar items for sale, asking ${p.faixa || p.pedido}. Too few to tell the value.`), comQuantos(p) && el('p', { class: 'fraco' }, comQuantos(p)), p.vendaPessoal && el('p', { class: 'fraco' }, 'None with instant buyout: this counts people who sell in person, where a very low price can be bait.'), p.piso && el('p', {}, `Items a little worse sell from ${p.piso}.`));
   else out.push(el('p', { class: 'preco' }, p.preco ? (p.incerto ? '~ ' : '') + p.preco : 'No similar item for sale'));
   if (p.cada) out.push(el('p', { class: 'fraco' }, `${p.cada} each`));
   if (p.fraca) return out;
   if (p.fonte === 'trade') {
-    const detalhes = [p.total === 1 ? '1 similar on trade' : `${n(p.total)} similar on trade`, p.filtros?.some((f) => f.base && !f.ligado) && 'any base of the same type', p.faixa && p.incerto && `asking ${p.faixa}`, p.folgada && 'loose search', p.vendaPessoal && 'includes in-person sellers'].filter(Boolean);
+    const detalhes = [p.total === 1 ? '1 similar on trade' : `${n(p.total)} similar on trade`, p.filtros?.some((f) => f.base && !f.ligado) && 'any base of the same type', p.faixa && p.incerto && `asking ${p.faixa}`, comQuantos(p) || (p.folgada && 'loose search'), p.vendaPessoal && 'includes in-person sellers'].filter(Boolean);
     out.push(el('p', { class: 'fraco' }, detalhes.map(T).join(' · ')));
   } else if (p.fonte) out.push(el('p', { class: 'fraco' }, ['poe.ninja', p.variacao != null && `${sinal(p.variacao, 0)}% in 7 days`, p.nota].filter(Boolean).map(T).join(' · ')));
   return out;
@@ -140,12 +141,15 @@ async function pedirValores() { // depois da conta: quanto cada mod do item rend
   const { vez } = c, r = await overlay.valores(l.lugar, vez);
   if (est.item?.vez === vez && Array.isArray(r)) { est.valores = r; desenhar(); }
 }
+const DO_MAPA = { map_iir: 'Better items drop.', map_packsize: 'More monsters in each group: more loot and experience.', map_rare_monsters: 'More rare monsters: more loot, but harder fights.', map_magic_monsters: 'Stronger monsters that drop more.', map_bonus: 'Better chance to find other Waystones, to keep running maps.' };
 function verMods() {
   const mods = est.item.mods || [];
   if (!mods.length) return null;
-  return [el('h3', {}, 'What each mod does'), mods.map((m) => {
+  const { mapa, doMapa } = est.item;
+  return [mapa?.length > 0 && [el('h3', {}, 'What you gain in this map'), mapa.map((b) => el('div', { class: 'mod-explicado' }, el('div', { class: 'melhor-mod' }, el('span', {}, b.nome), el('b', { class: 'bom' }, `+${b.valor}%`)), el('p', { class: 'fraco' }, DO_MAPA[b.chave])))],
+    el('h3', {}, mapa?.length ? 'What makes this map harder' : 'What each mod does'), mods.map((m) => {
     const v = est.valores?.find((x) => semNumero(x.texto) === semNumero(m)), rende = v && [v.dps > 0.05 && `+${n(v.dps, 0) === '0' ? n(v.dps, 1) : n(v.dps, 0)}% DPS`, v.ehp > 0.05 && `+${n(v.ehp, 0) === '0' ? n(v.ehp, 1) : n(v.ehp, 0)}% EHP`].filter(Boolean).join(' ');
-    const texto = explicar(m, document.documentElement.lang.startsWith('pt') ? 'pt' : 'en');
+    const texto = explicar(m, document.documentElement.lang.startsWith('pt') ? 'pt' : 'en', doMapa);
     return el('div', { class: 'mod-explicado' }, el('div', { class: 'melhor-mod' }, el('span', {}, document.createTextNode(m)), v && (rende ? el('b', { class: 'bom' }, rende) : el('i', {}, 'nothing for you'))), texto && el('p', { class: 'fraco' }, document.createTextNode(texto)));
   })];
 }
@@ -564,7 +568,7 @@ function verCampanha() {
     if (p.arrastar) out.push(el('p', { class: 'aviso' }, 'The tree is open, but the circle in the middle, with the campaign icons, is off the screen.', ' ', p.arrastar));
     else out.push(el('h3', {}, `Passive tree: ${p.feitas} permanent bonuses done`));
     if (p.livres > 0) out.push(el('p', { class: 'aviso' }, `${p.livres} points not spent yet. See “Where to put my points” on Home.`));
-    if (p.semVer.length && !p.arrastar) out.push(el('p', { class: 'fraco' }, `Hidden behind the interface: ${p.semVer.join(', ')}. Move the tree and press again.`));
+    if (p.semVer.length && !p.arrastar) out.push(el('p', { class: 'fraco' }, `I could not tell if you have: ${p.semVer.join(', ')}. Move the tree a little and click again, or look at the icons and mark them here.`));
   }
   const aberto = c.atos.find((x) => x.ato === atoAberto) || c.atos.find((x) => x.ato === c.ato), conta = (x) => !x.opcional || x.premio;
   if (c.pontos) out.push(contaDePontos(c.pontos));

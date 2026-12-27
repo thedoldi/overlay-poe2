@@ -64,7 +64,7 @@ async function itemCopiado() {
   if (!item) { if (itemMod.ehItemEmOutroIdioma(texto)) aviso('Set the game language to English or Portuguese (Options > Language).'); return; }
   const minha = ++vez, atual = () => minha === vez;
   copiado = { vez: minha, texto: item.texto, unico: item.raridade === 'Unique', nome: item.nome === item.base ? item.nome : `${item.nome}, ${item.base}` };
-  mandar('item', { vez: minha, nome: pt?.nome || item.nome, base: pt?.base || item.base, semTraducao: pt?.semTraducao || [], raridade: item.raridade, pilha: item.pilha, equipamento: item.equipamento, mods: item.mods.map((m) => m.texto), nivel: +(/(?:Requires:.*?Level|^Level:|Requires Level) (\d+)/m.exec(item.texto)?.[1] || 0) });
+  mandar('item', { vez: minha, nome: pt?.nome || item.nome, base: pt?.base || item.base, semTraducao: pt?.semTraducao || [], raridade: item.raridade, pilha: item.pilha, equipamento: item.equipamento, mods: item.mods.map((m) => m.texto), mapa: item.mapa, doMapa: /^map\./.test(item.categoria || ''), nivel: +(/(?:Requires:.*?Level|^Level:|Requires Level) (\d+)/m.exec(item.texto)?.[1] || 0) });
 
   const conta = item.equipamento && item.identificado && cfg().pob.ligado
     ? calculo.comparar(item.texto).then((r) => ({ ...r, lugares: r.lugares.map((l) => (l.erro ? l : { ...l, destaque: calculoMod.destaque(l) })) }), (e) => ({ erro: e.message }))

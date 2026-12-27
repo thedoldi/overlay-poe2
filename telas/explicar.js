@@ -65,5 +65,30 @@ const EXPLICACOES = [
   [/duration/i, 'Changes how long the effect lasts.', 'Muda quanto tempo o efeito dura.'],
   [/cooldown/i, 'You can use the skill again sooner.', 'Você pode usar a habilidade de novo mais cedo.'],
 ];
-const explicar = (mod, idioma) => EXPLICACOES.find(([re]) => re.test(mod))?.[idioma === 'pt' ? 2 : 1] || null;
-if (typeof module !== 'undefined') module.exports = { explicar, EXPLICACOES };
+// Em Waystones, Tablets e afins, o mod é dos monstros, dos jogadores ou da área: não é um bônus seu.
+const DE_MAPA = [
+  [/rarity of items|quantity of items|quantity of waystones|gold found|experience gain/i, 'More rewards in the map.', 'Mais recompensas no mapa.'],
+  [/pack size|number of (rare|magic) monsters|monster rarity/i, 'More or better monsters: more loot, harder fights.', 'Mais monstros ou monstros melhores: mais itens, lutas mais difíceis.'],
+  [/players? .*less .*recovery|players? .*(cannot|reduced|less) .*(regenerat|recover|leech|flask)/i, 'You recover more slowly. Bad if you live on recovery or energy shield.', 'Você se recupera mais devagar. Ruim se você depende de recuperação ou do escudo de energia.'],
+  [/maximum player resistances/i, 'Lowers the cap of your resistances: elemental hits hurt a lot more.', 'Baixa o limite das suas resistências: golpes elementais machucam bem mais.'],
+  [/players? .*curse|cursed with/i, 'You play cursed, which makes you weaker or slower.', 'Você joga amaldiçoado, o que deixa você mais fraco ou mais lento.'],
+  [/take .*(reduced|less) .*critical/i, 'Your critical hits do less damage to monsters. Bad for critical builds.', 'Seus críticos causam menos dano nos monstros. Ruim para builds de crítico.'],
+  [/critical damage bonus/i, 'Monster critical hits hurt more.', 'Os críticos dos monstros machucam mais.'],
+  [/critical hit chance/i, 'Monsters land critical hits more often: sudden big damage.', 'Os monstros acertam críticos mais vezes: dano alto de repente.'],
+  [/damage as extra|as extra (fire|cold|lightning|chaos)/i, 'Monsters add a second type of damage. Check the resistance for it.', 'Os monstros somam um segundo tipo de dano. Confira a sua resistência a ele.'],
+  [/penetrat/i, 'Monster hits ignore part of your resistances.', 'Os golpes dos monstros ignoram parte das suas resistências.'],
+  [/monsters?.* accuracy/i, 'Monsters miss less. Matters if you live on evasion.', 'Os monstros erram menos. Importa se você depende de evasão.'],
+  [/monsters?.* resistances?/i, 'Monsters take less elemental damage, so they die more slowly.', 'Os monstros sofrem menos dano elemental, então demoram mais para morrer.'],
+  [/extra maximum energy shield|monsters?.* (maximum )?life|monsters?.* (armoured|evasive|armour|evasion)/i, 'Monsters take longer to kill.', 'Os monstros demoram mais para morrer.'],
+  [/break armour/i, 'Monsters break your armour, and physical hits hurt more. Matters if you live on armour.', 'Os monstros quebram a sua armadura, e golpes físicos machucam mais. Importa se você depende de armadura.'],
+  [/monsters?.* (attack|cast|movement|skill)/i, 'Monsters are faster: less time to react.', 'Os monstros ficam mais rápidos: menos tempo para reagir.'],
+  [/monsters?.* damage/i, 'Monsters hit harder.', 'Os monstros batem mais forte.'],
+  [/projectile/i, 'Monsters shoot more: harder to dodge.', 'Os monstros atiram mais: mais difícil desviar.'],
+  [/area of effect/i, 'Monster skills cover more ground.', 'As habilidades dos monstros pegam uma área maior.'],
+  [/monsters?.*(stun|freeze|shock|chill|ignite|poison|bleed|ailment|flammab)|(stun|freeze|shock|chill|ignite|poison|bleed|flammab).*monsters?/i, 'Monsters stop, slow or poison you more easily, or resist that from you.', 'Os monstros param, atrasam ou envenenam você com mais facilidade, ou resistem a isso.'],
+  [/ground/i, 'Dangerous ground in the map: do not stand still on it.', 'Chão perigoso pelo mapa: não fique parado em cima dele.'],
+  [/players?/i, 'Changes your character inside this map.', 'Muda o seu personagem dentro deste mapa.'],
+  [/monsters?/i, 'Makes the monsters stronger.', 'Deixa os monstros mais fortes.'],
+];
+const explicar = (mod, idioma, doMapa = false) => (doMapa || /^(rare |unique |magic )?(monsters|players)\b/i.test(mod) ? DE_MAPA : EXPLICACOES).find(([re]) => re.test(mod))?.[idioma === 'pt' ? 2 : 1] || null;
+if (typeof module !== 'undefined') module.exports = { explicar, EXPLICACOES, DE_MAPA };

@@ -143,6 +143,16 @@ and willingly gave her body and soul to the depths.
 
 // o caso real: cajado com um mod fraco, um anúncio só na mesma base e muitos iguais ou melhores em outra base
 const CAJADO = 'Item Class: Quarterstaves\nRarity: Rare\nMorbid Song\nHefty Quarterstaff\n--------\nItem Level: 60\n--------\n{ Implicit Modifier }\n41% chance to Daze on Hit\n--------\n{ Suffix Modifier "a" }\nGain 11 Life per enemy killed\n{ Suffix Modifier "b" }\nLeeches 7.68% of Physical Damage as Mana\n{ Suffix Modifier "c" }\n+4 to Level of all Melee Skills';
+const PEDRA = 'Item Class: Waystones\nRarity: Rare\nAnguish Stone\nWaystone (Tier 4)\n--------\nMonster Level: 68\nRevives Available: 0 (augmented)\nItem Rarity: +44% (augmented)\nPack Size: +16% (augmented)\nMonster Rarity: +18% (augmented)\nWaystone Drop Chance: +80% (augmented)\n--------\nItem Level: 68\n--------\nGain 11 Life per enemy killed\n+4 to Level of all Melee Skills\n--------\nCan be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.';
+test('Waystone: busca pelo nível e pelos bônus do mapa, não pelos mods dos monstros', async () => {
+  const { m, buscas } = mercadoCom((b) => (b.filters.map_filters.filters.map_bonus ? [7, 10] : [7, 8, 10, 10, 60])), i = item.ler(PEDRA), r = await m.precificar(i);
+  assert.deepEqual([i.tier, i.mods.length, i.mapa.map((b) => b.valor)], [4, 2, [44, 16, 18, 80]]);
+  assert.deepEqual(buscas[0].filters.map_filters.filters, { map_iir: { min: 39 }, map_packsize: { min: 14 }, map_rare_monsters: { min: 16 }, map_bonus: { min: 72 }, map_tier: { min: 4, max: 4 } });
+  assert.deepEqual(buscas[1].filters.map_filters.filters, { map_iir: { min: 35 }, map_packsize: { min: 12 }, map_rare_monsters: { min: 14 }, map_tier: { min: 4, max: 4 } });
+  assert.deepEqual(buscas[0].stats, [{ type: 'and', filters: [] }]); assert.equal(buscas.length, 2);
+  assert.equal(r.total, 5); assert.ok(!r.fraca); assert.equal(r.preco, '7 ex');
+  assert.deepEqual(r.filtros.map((f) => f.ligado), [true, true, true, false, false, false]);
+});
 function mercadoCom(responder) { // responder(busca) -> os preços em exalted
   const buscas = [], ok = (j) => ({ ok: true, status: 200, headers: new Map(), json: async () => j }), base = siteFalso([]);
   let precos = [];

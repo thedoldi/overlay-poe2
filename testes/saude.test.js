@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const S = require('../nucleo/saude.js');
 const { julgar } = require('../telas/veredito.js');
-const { explicar, EXPLICACOES } = require('../telas/explicar.js');
+const { explicar, EXPLICACOES, DE_MAPA } = require('../telas/explicar.js');
 const { criar } = require('../nucleo/calculo.js');
 const { POB, BUILD } = process.env;
 
@@ -58,7 +58,15 @@ test('explicações: o mod mais específico vence, nas duas línguas', () => {
   assert.match(explicar('+35% to Fire Resistance', 'pt'), /75%/);
   assert.match(explicar('+2% to Maximum Fire Resistance', 'pt'), /passar de 75%/);
   assert.equal(explicar('xyz', 'pt'), null);
-  assert.ok(EXPLICACOES.every((e) => e.length === 3 && e[1] && e[2]));
+  // em mapa, o mod é do monstro, não seu
+  assert.match(explicar('Monsters have 95% increased Critical Hit Chance', 'pt', true), /Os monstros acertam críticos/);
+  assert.match(explicar('Monsters take 15% reduced Extra Damage from Critical Hits', 'pt', true), /Seus críticos causam menos/);
+  assert.match(explicar('Players have 20% less Recovery Rate of Life and Energy Shield', 'pt', true), /recupera mais devagar/);
+  assert.match(explicar('+22% Monster Elemental Resistances', 'pt', true), /menos dano elemental/);
+  assert.match(explicar('-3% maximum Player Resistances', 'pt', true), /limite/);
+  assert.match(explicar('Monsters deal 6% of Damage as Extra Chaos', 'pt', true), /somam um segundo/);
+  assert.match(explicar('Monsters have 17% increased Accuracy Rating', 'pt'), /monstros erram menos/);
+  assert.ok([...EXPLICACOES, ...DE_MAPA].every((e) => e.length === 3 && e[1] && e[2]));
 });
 test('motor: habilidades importadas duas vezes contam uma vez só', { skip: !POB || !BUILD, timeout: 120000 }, async () => {
   const fs = require('fs'), os = require('os'), pastaMotor = path.join(__dirname, '..', 'motor-pob'), xml = fs.readFileSync(BUILD, 'utf8');

@@ -11,6 +11,8 @@ const CATEGORIAS = { // classe do item no jogo -> categoria no site de trade
   Amulets: 'accessory.amulet', Rings: 'accessory.ring', Belts: 'accessory.belt', Jewels: 'jewel',
   'Life Flasks': 'flask.life', 'Mana Flasks': 'flask.mana', Charms: 'flask.charm', Waystones: 'map.waystone', Tablet: 'map.tablet', Relics: 'sanctum.relic',
 };
+// os bônus no alto da Waystone: é por eles que se compra uma
+const BONUS_DO_MAPA = { 'Item Rarity': 'map_iir', 'Pack Size': 'map_packsize', 'Monster Rarity': 'map_rare_monsters', 'Monster Effectiveness': 'map_magic_monsters', 'Waystone Drop Chance': 'map_bonus' };
 const TIPOS = ['implicit', 'enchant', 'rune', 'fractured', 'desecrated', 'crafted'];
 const ESTADOS = new Set(['Corrupted', 'Twice Corrupted', 'Mirrored', 'Sanctified', 'Split', 'Unmodifiable', 'Unidentified']);
 
@@ -52,7 +54,7 @@ function ler(texto) {
   const blocos = limpo.split(/\n-{8}\n?/).map((b) => b.split('\n').map((l) => l.trim()).filter(Boolean)).filter((b) => b.length);
   const item = {
     texto: limpo, classe: '', raridade: '', nome: '', base: '', categoria: null, pilha: 1, nivel: null, nivelGema: null, tier: null,
-    corrompido: false, identificado: true, pdps: 0, edps: 0, ar: 0, ev: 0, es: 0, mods: [],
+    corrompido: false, identificado: true, pdps: 0, edps: 0, ar: 0, ev: 0, es: 0, mapa: [], mods: [],
   };
   const nomes = [];
   for (const l of blocos[0]) {
@@ -65,12 +67,14 @@ function ler(texto) {
   if (nomes.length < 2) item.nome = item.base;
   item.categoria = CATEGORIAS[item.classe] || (/Shields$/.test(item.classe) ? 'armour.shield' : null);
 
+  item.tier = +(/^Waystone \(Tier (\d+)\)/.exec(item.base)?.[1] || 0) || null;
   let fisico = 0, elemental = 0, aps = 0;
   const PROPRIEDADES = [
     [/^Stack Size: ([\d.,]+)/, (m) => { item.pilha = parseInt(m[1].replace(/[.,]/g, ''), 10) || 1; }],
     [/^Item Level: (\d+)/, (m) => { item.nivel = +m[1]; }],
     [/^Level: (\d+)/, (m) => { item.nivelGema = +m[1]; }],
     [/^Waystone Tier: (\d+)/, (m) => { item.tier = +m[1]; }],
+    [new RegExp(`^(${Object.keys(BONUS_DO_MAPA).join('|')}): \\+?(\\d+)%`), (m) => { item.mapa.push({ chave: BONUS_DO_MAPA[m[1]], nome: m[1], valor: +m[2] }); }],
     [/^Physical Damage: (.+)/, (m) => { fisico += media(m[1]); }],
     [/^(?:Elemental|Fire|Cold|Lightning) Damage: (.+)/, (m) => { elemental += media(m[1]); }],
     [/^Attacks per Second: ([\d.]+)/, (m) => { aps = +m[1]; }],

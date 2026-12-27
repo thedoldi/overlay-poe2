@@ -32,6 +32,8 @@ O Path of Building (PoE2) precisa estar instalado, mas não precisa estar aberto
 
 **Preço de raros e mágicos:** a busca começa na mesma base. Com menos de 5 anúncios, ela passa para qualquer base do mesmo tipo (menos cajados, varinhas e cetros, em que a base dá a habilidade), porque um item igual ou melhor e mais barato limita o valor do seu. Mods que quase não mudam o preço, como vida por inimigo morto, vêm desligados nos filtros. Com só 1 ou 2 anúncios o painel diz *Preço incerto* em vez de mandar vender.
 
+**Waystones:** o preço sai do nível e dos bônus do alto (raridade de itens, tamanho dos grupos, raridade e efetividade dos monstros, chance de Waystone). Os mods dos monstros aparecem nos filtros, desligados, e a explicação diz o que cada um deixa mais difícil no mapa.
+
 **Jogo em português:** o Path of Building só lê inglês, então o texto do Ctrl+C é traduzido antes da conta. Um mod que não esteja no dicionário fica fora e aparece em vermelho no painel. O painel de missões do jogo só é reconhecido em inglês.
 
 | Tecla | O que faz |
