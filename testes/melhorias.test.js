@@ -48,10 +48,10 @@ test('escolhe a busca mais exigente que ainda traz itens', async () => {
   assert.ok(r.linkPesos.length < 2000);
   await assert.rejects(m.linkDoItem('nada'), /Search first/);
 });
-test('abrir um item: busca o vendedor, a base e o nível', () => {
-  const { query } = mel.buscaDoAnuncio({ vendedor: 'x#1', base: 'Chiming Staff', ilvl: 51 });
+test('abrir um item: busca o preço exato, a base e o nível, sem o vendedor, que o site recusa sem login', () => {
+  const { query } = mel.buscaDoAnuncio({ vendedor: 'x#1', preco: '2 exalted', base: 'Chiming Staff', ilvl: 51 });
   assert.equal(query.type, 'Chiming Staff'); assert.equal(query.status.option, 'securable');
-  assert.deepEqual(query.filters.misc_filters.filters.ilvl, { min: 51, max: 51 }); assert.equal(query.filters.trade_filters.filters.account.input, 'x#1');
+  assert.deepEqual(query.filters.misc_filters.filters.ilvl, { min: 51, max: 51 }); assert.deepEqual(query.filters.trade_filters.filters, { price: { min: 2, max: 2, option: 'exalted' } });
 });
 
 const anel = (nome, linhas) => ({ rarity: 'Rare', name: nome, typeLine: 'Ruby Ring', ilvl: 70, implicitMods: ['+25% to [Resistances|Fire Resistance]'], explicitMods: linhas, requirements: [{ name: 'Level', values: [['8', 0]] }] });
@@ -155,10 +155,22 @@ test('comprar: a busca já abre com os filtros do item, e ele continua nela', as
   assert.equal(uma.novas.length, 1);
   assert.deepEqual(q.stats, [{ type: 'and', filters: [{ id: 'explicit.stat_2', disabled: false, value: { min: 15 } }, { id: 'explicit.stat_3', disabled: false, value: { min: 14 } }] }]);
   assert.deepEqual([q.type, q.filters.type_filters.filters.category.option, q.filters.equipment_filters.filters.es.min, q.filters.req_filters.filters.lvl.max, q.filters.trade_filters.filters.price.max], [undefined, 'armour.gloves', 109, 57, 10]);
-  // fora dos dez primeiros, o vendedor entra no filtro; se nem assim, a busca de antes
+  // fora dos dez primeiros, o preço vira o exato; se nem assim, a busca de antes
   let feitas = 0; const longe = Array.from({ length: 10 }, (_, i) => `x${i}`);
   const duas = await abrir((n) => { if (n > 1) feitas++; return { total: 50, ids: n > 1 && feitas === 1 ? [...longe, 'a'] : ['a'] }; });
-  assert.ok(duas.novas.at(-1).query.filters.trade_filters.filters.account.input === 'v#1' && duas.novas.at(-1).query.stats[0].filters.length === 2);
+  assert.ok(duas.novas.at(-1).query.filters.trade_filters.filters.price.min === 2 && duas.novas.at(-1).query.stats[0].filters.length === 2);
   let vazia = 0; const nada = await abrir((n) => (n > 1 && ++vazia === 1 ? { total: 0, ids: [] } : { total: 30, ids: ['a'] }));
   assert.equal(nada.novas.at(-1).query.type, 'Embroidered Gloves');
+});
+
+test('toda busca cabe no limite do site sem login, e a prioridade fica', () => {
+  const { custo, caber, SEM_LOGIN } = require('../nucleo/custo.js'), f = (i) => ({ id: `explicit.stat_${i}`, value: { min: 1 } }), lista = (n, de = 0) => Array.from({ length: n }, (_, i) => f(i + de));
+  const filters = { type_filters: { filters: { category: { option: 'armour.chest' }, rarity: { option: 'nonunique' } } }, req_filters: { filters: { lvl: { max: 60 } } }, trade_filters: { filters: { price: { max: 10 } } }, equipment_filters: { filters: { es: { min: 1 } } } };
+  const busca = (stats) => ({ query: { stats, filters }, sort: {} });
+  const a = busca([{ type: 'and', filters: lista(3, 50) }, { type: 'count', value: { min: 3 }, filters: lista(8) }]), b = caber(a);
+  assert.ok(custo(a) > SEM_LOGIN && custo(b) <= SEM_LOGIN); assert.equal(a.query.stats[1].filters.length, 8); // não mexe na busca pedida
+  assert.deepEqual(b.query.stats[0].filters.slice(0, 3).map((x) => x.id), ['explicit.stat_50', 'explicit.stat_51', 'explicit.stat_52']);
+  assert.deepEqual(b.query.stats.at(-1).filters[0].id.slice(0, 13), 'explicit.stat');
+  assert.ok(custo(caber(busca([{ type: 'and', filters: lista(20) }]))) <= SEM_LOGIN);
+  const igual = busca([{ type: 'and', filters: lista(2) }]); assert.deepEqual(caber(igual), igual); // a que cabe não muda
 });

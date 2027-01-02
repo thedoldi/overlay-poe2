@@ -88,7 +88,7 @@ function verFiltros() {
   const p = est.preco;
   if (!p?.filtros?.length) return null;
   est.filtros ||= p.filtros.map((f) => ({ ...f }));
-  return [el('h3', {}, 'Search filters'), est.filtros.map((f, i) => el('div', { class: `filtro${f.ligado ? '' : ' nao'}` },
+  return [el('h3', {}, 'Search filters'), p.filtros.some((f) => f.cortado) && el('p', { class: 'fraco' }, 'The trade site now accepts fewer filters per search, so the least important ones were left out.'), est.filtros.map((f, i) => el('div', { class: `filtro${f.ligado ? '' : ' nao'}` },
     el('button', { onclick: () => { f.ligado = !f.ligado; desenhar(); }, title: 'Use this filter' }, f.ligado ? '☑' : '☐'), el('span', {}, f.base ? [T('Same base: '), f.texto].join('') : f.texto),
     f.min != null && numero(`filtro${i}`, { ler: () => f.min, mudar: (v) => { f.min = v; }, passo: () => (Number.isInteger(f.valor) || Math.abs(f.valor) >= 10 ? 1 : 0.1), min: -99999, negativo: f.valor < 0 }))),
   el('div', { class: 'linha-botoes' }, el('button', { onclick: refazer }, est.buscando ? 'Searching…' : 'Search again'), p.link && el('button', { onclick: () => overlay.acao('abrir', p.link) }, 'Open on trade site'))];

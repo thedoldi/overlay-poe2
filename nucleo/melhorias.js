@@ -7,6 +7,7 @@
 const { escolher } = require('./conjunto.js');
 const totais = require('./totais.js');
 const rapida = require('./rapida.js');
+const { custo, COM_LOGIN } = require('./custo.js');
 
 const LOTE = 10;            // itens por leitura (máximo do site)
 const LOTES_POR_VEZ = 2;    // leituras a cada clique
@@ -70,9 +71,11 @@ function montarBuscaComPesos(pesos, regras, quantos = 25) {
   return { query: { status: { option: 'securable' }, stats: [{ type: 'weight', filters, value: { min: 1 } }, ...grupoDePrioridade(prioridadesDe(pesos, regras), regras), ...somas], filters: doItem }, sort: { 'statgroup.0': 'desc' } };
 }
 
-// Busca que só acha aquele anúncio: mesmo vendedor, mesma base e mesmo nível de item, à venda com compra imediata.
-function buscaDoAnuncio({ vendedor, base, ilvl }) {
-  const filters = { trade_filters: { filters: { account: { input: vendedor } } } };
+// O preço exato, na moeda do anúncio. O nome do vendedor acharia melhor, mas o site só aceita esse filtro de quem está logado.
+function precoExato(preco) { const [v, moeda] = String(preco || '').split(' '); return +v > 0 && moeda ? { price: { min: +v, max: +v, option: moeda } } : {}; }
+// Busca que só acha aquele anúncio e os iguais a ele: mesmo preço, mesma base e mesmo nível de item, à venda com compra imediata.
+function buscaDoAnuncio({ preco, base, ilvl }) {
+  const filters = { trade_filters: { filters: precoExato(preco) } };
   if (ilvl) filters.misc_filters = { filters: { ilvl: { min: ilvl, max: ilvl } } };
   return { query: { status: { option: 'securable' }, type: base, stats: [{ type: 'and', filters: [] }], filters }, sort: { price: 'asc' } };
 }
@@ -152,7 +155,7 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
     const prioridades = prioridadesDe(pesos, r), achado = await acharBusca(pesos, r, aviso);
     // esta vai inteira no endereço, e o Windows corta endereços com mais de uns 2 mil caracteres
     let linkPesos = null;
-    for (let n = 25; n >= 5; n -= 2) { const p = montarBuscaComPesos(pesos, r, n); linkPesos = p && await mercado.linkDaBusca(p); if (!linkPesos || linkPesos.length < 2000) break; }
+    for (let n = 25; n >= 5; n -= 2) { const p = montarBuscaComPesos(pesos, r, n); linkPesos = p && await mercado.linkDaBusca(p); if (!linkPesos || (linkPesos.length < 2000 && custo(p) <= COM_LOGIN)) break; }
     atual = { em: Date.now(), lugar, regras: r, onde: { categoria: pesos.categoria, nivel: r.nivel, exaltados }, ...achado, lidos: 0, itens: [], sairam: 0, prioridades, minimos: totais.pedidos(pesos, r), primeiro: totais.ordenarPor(totais.pedidos(pesos, r), r), ignoradas: (r.prioridade?.mods || []).filter((p) => !prioridades.some((x) => x.id === p.id)).map((p) => p.texto), mods: pesos.mods.filter((m) => nota(m, r.objetivo) > 0).sort((a, b) => nota(b, r.objetivo) - nota(a, r.objetivo)).slice(0, 5).map((m) => ({ texto: m.texto, valor: m.valor, ganho: nota(m, r.objetivo) })), linkPesos };
     guardadas.set(chave, atual);
     if (guardadas.size > 20) guardadas.delete(guardadas.keys().next().value);
@@ -301,11 +304,11 @@ function criar({ mercado, calculo, destaque, log = () => {} }) {
     const i = atual?.itens.find((x) => x.id === id) || construida?.find((x) => x.id === id);
     if (!i) throw new Error('Search first.');
     if (!i.link) {
-      // com os filtros preenchidos, para você mudar no site. O item tem de estar entre os primeiros; se não estiver, entra também o vendedor
+      // com os filtros preenchidos, para você mudar no site. O item tem de estar entre os primeiros; se não estiver, o preço vira o exato dele
       let a = null; const cheia = await mercado.buscaCheia(i).catch(() => null);
       if (cheia) {
         a = await mercado.procurar(cheia, aviso);
-        if (!a.ids.slice(0, LOTE).includes(id)) { cheia.query.filters.trade_filters = { filters: { ...cheia.query.filters.trade_filters?.filters, account: { input: i.vendedor } } }; a = a.total ? await mercado.procurar(cheia, aviso) : null; }
+        if (!a.ids.slice(0, LOTE).includes(id)) { cheia.query.filters.trade_filters = { filters: { ...cheia.query.filters.trade_filters?.filters, ...precoExato(i.preco) } }; a = a.total ? await mercado.procurar(cheia, aviso) : null; }
       }
       if (!a?.ids.includes(id)) a = await mercado.procurar(buscaDoAnuncio(i), aviso); // um mod que o site escreve de outro jeito
       if (!a.ids.includes(id)) throw new Error('This item is no longer for sale at that price. Try the next one.');

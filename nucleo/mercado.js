@@ -2,6 +2,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { custo, caber, juntar, SEM_LOGIN } = require('./custo.js');
 const { Limite } = require('./limite.js');
 const { lerMod } = require('./item.js');
 const { importancia } = require('./importancia.js');
@@ -56,6 +57,7 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   };
   const memoria = new Map(); // chave -> { em, valor (promessa) }
   let taxas = { exalted: 0, chaos: 0 }, divDaMoeda = { divine: 1 }, seq = 0;
+  let teto = SEM_LOGIN; // a maior complexidade que o site aceita; baixa se ele recusar
   const buscas = new Map(); // ref -> busca preparada, para refazer com outros filtros
 
   function lembrar(chave, ms, fn) {
@@ -255,12 +257,36 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
     const r = await limites[qual].usar(() => fetch(url, { ...opcoes, headers: { 'User-Agent': UA, Accept: 'application/json', 'Content-Type': 'application/json' } }), aviso);
     const corpo = await r.json().catch(() => ({}));
     if (r.status === 429) throw Object.assign(new Error('the trade site asked for a pause, try again in a minute'), { calma: true });
+    if (r.status === 400 && /too complex/i.test(corpo.error?.message || '')) throw Object.assign(new Error('the trade site refused this search because it has too many filters. Turn some off and try again.'), { complexa: true });
     if (!r.ok) throw new Error(`trade site: ${corpo.error?.message || r.status}`);
     return corpo;
   }
-  async function executar(p, ajustes, opcoes, aviso) {
+  // montar() devolve a busca já dentro do teto de agora. Se o site recusar assim mesmo, o limite dele mudou: baixa o teto e tenta de novo.
+  async function perguntar(montar, aviso) {
     const l = await liga();
-    const achado = await chamarTrade('busca', `${TRADE}/search/poe2/${encodeURIComponent(l)}`, { method: 'POST', body: JSON.stringify(montarBusca(p, ajustes, opcoes)) }, aviso);
+    for (let vez = 1; ; vez++) {
+      const busca = montar();
+      try { return await chamarTrade('busca', `${TRADE}/search/poe2/${encodeURIComponent(l)}`, { method: 'POST', body: JSON.stringify(busca) }, aviso); } catch (e) {
+        const novo = Math.min(teto, custo(busca)) - [5, 10, 20, 20][vez - 1];
+        if (!e.complexa || !(novo >= 35)) throw e;
+        teto = novo;
+      }
+    }
+  }
+  // desliga os mods que menos pesam no preço até a busca caber no limite do site
+  function cortar(p, ajustes, opcoes) {
+    const aj = ajustes.map((a) => ({ ...a }));
+    while (custo(juntar(montarBusca(p, aj, opcoes))) > teto) {
+      const sai = p.filtros.map((f, i) => ({ f, i })).filter(({ f, i }) => f.tipo === 'mod' && aj[i].ligado).sort((x, y) => x.f.peso - y.f.peso || y.i - x.i)[0];
+      if (!sai) break;
+      aj[sai.i].ligado = false; aj[sai.i].cortado = true;
+    }
+    return aj;
+  }
+  async function executar(p, pedidos, opcoes, aviso) {
+    const l = await liga();
+    let ajustes = pedidos;
+    const achado = await perguntar(() => { ajustes = cortar(p, pedidos, opcoes); return caber(montarBusca(p, ajustes, opcoes), teto); }, aviso);
     const ids = (achado.result || []).slice(0, 10);
     let anuncios = [];
     if (ids.length) {
@@ -275,15 +301,14 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
       fonte: 'trade', ref: p.ref, total: achado.total || 0, div: e?.div ?? null, preco: e ? texto(e.div) : null, incerto: !!e?.incerto,
       faixa: e && texto(e.min) !== texto(e.max) ? `${texto(e.min)} to ${texto(e.max)}` : null,
       anuncios: anuncios.map((a) => a.texto), vendaPessoal: !!opcoes?.comVendaPessoal,
-      filtros: p.filtros.map((f, i) => ({ texto: f.texto, base: f.tipo === 'base', valor: f.valor, ...ajustes[i] })),
+      filtros: p.filtros.map((f, i) => ({ texto: f.texto, base: f.tipo === 'base', valor: f.valor, ...ajustes[i], ...(f.cortado && { cortado: true }) })),
       link: `${PAGINA}/${encodeURIComponent(l)}/${encodeURIComponent(achado.id)}`,
     };
   }
   // ---------- partes usadas por melhorias.js ----------
   const linkDe = (l, id) => `${PAGINA}/${encodeURIComponent(l)}/${encodeURIComponent(id)}`;
   async function procurar(busca, aviso) {
-    const l = await liga();
-    const j = await chamarTrade('busca', `${TRADE}/search/poe2/${encodeURIComponent(l)}`, { method: 'POST', body: JSON.stringify(busca) }, aviso);
+    const l = await liga(), j = await perguntar(() => caber(busca, teto), aviso);
     return { id: j.id, total: j.total || 0, ids: j.result || [], link: linkDe(l, j.id) };
   }
   async function lerItens(ids, id, aviso) {
@@ -300,6 +325,8 @@ function criar({ fetch, pasta, versao, config, log = () => {} }) {
   async function buscarNoTrade(item, ficha, aviso) {
     await moedas().catch(() => {}); // para converter os preços dos anúncios
     const p = await preparar(item, ficha), b = config().busca, tem = (r) => (r.div == null ? 0 : r.total);
+    // o que não cabe no limite do site fica fora de todas as buscas deste item, para elas se compararem
+    for (const [i, a] of cortar(p, ajustesCom(p, b.fator, p.filtros.some((f) => f.solto)), {}).entries()) if (a.cortado) Object.assign(p.filtros[i], { desligado: true, cortado: true });
     const mesma = await executar(p, ajustesCom(p, b.fator), {}, aviso);
     if (tem(mesma) >= POUCOS) return mesma;
     // poucos na mesma base: itens iguais ou melhores de outra base do mesmo tipo também dizem quanto este vale

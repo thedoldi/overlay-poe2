@@ -153,13 +153,13 @@ test('Waystone: busca pelo nível e pelos bônus do mapa, não pelos mods dos mo
   assert.equal(r.total, 5); assert.ok(!r.fraca); assert.equal(r.preco, '7 ex');
   assert.deepEqual(r.filtros.map((f) => f.ligado), [true, true, true, false, false, false]);
 });
-function mercadoCom(responder, mais = []) { // responder(busca) -> os preços em exalted
+function mercadoCom(responder, mais = [], limite = Infinity) { // responder(busca) -> os preços em exalted
   const buscas = [], ok = (j) => ({ ok: true, status: 200, headers: new Map(), json: async () => j }), base = siteFalso([]);
   let precos = [];
   const fetch = async (url, o) => {
     if (url.includes('/data/stats')) return ok({ result: [{ id: 'explicit', entries: [{ id: 'explicit.vida', text: 'Gain # Life per enemy killed' }, { id: 'explicit.mana', text: 'Leeches #% of Physical Damage as Mana' }, { id: 'explicit.nivel', text: '# to Level of all Melee Skills' }, ...mais.map(([id, text]) => ({ id, text }))] }, { id: 'implicit', entries: [{ id: 'implicit.daze', text: 'Dazes on Hit' }] }] });
     if (url.includes('/data/items')) return ok({ result: [{ entries: [{ type: 'Hefty Quarterstaff' }] }] });
-    if (url.includes('/search/')) { const b = JSON.parse(o.body).query; buscas.push(b); precos = responder(b); return ok({ id: 'x', total: precos.length, result: precos.map(String) }); }
+    if (url.includes('/search/')) { const b = JSON.parse(o.body).query; if (require('../nucleo/custo.js').custo({ query: b }) > limite) return { ok: false, status: 400, headers: new Map(), json: async () => ({ error: { code: 2, message: 'Query is too complex. Please reduce the amount of filters used.' } }) }; buscas.push(b); precos = responder(b); return ok({ id: 'x', total: precos.length, result: precos.map(String) }); }
     if (url.includes('/fetch/')) return ok({ result: precos.map((amount, i) => ({ listing: { price: { amount, currency: 'exalted' }, account: { name: `v${i}` } } })) });
     return base(url, o);
   };
@@ -177,10 +177,10 @@ test('preço: um anúncio caro na mesma base não vale mais que iguais ou melhor
   await m.refazer(r.ref, r.filtros.map((f) => ({ ligado: true, min: f.min }))); assert.equal(buscas.at(-1).type, 'Hefty Quarterstaff'); // ligar "mesma base" volta para ela
 });
 test('preço: com um anúncio só com tudo, tira o mod mais fraco e diz que pode valer mais; muitos na mesma base, não procura mais', async () => {
-  const mods = (b) => b.stats[0].filters.length;
+  const mods = (b) => b.stats[0].filters.filter((f) => !f.id.startsWith('implicit')).length;
   const so = mercadoCom((b) => (mods(b) < 2 ? [2, 2, 2, 2, 2] : [71])), r = await so.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
   assert.deepEqual([r.fraca, r.preco, r.comTudo, r.iguais, r.aoMenos], [undefined, '2 ex', { total: 1, pede: '71 ex' }, { de: 2, faltando: 1 }, false]);
-  assert.deepEqual(so.buscas.at(-1).stats[0].filters.map((f) => f.id), ['explicit.nivel']); // saiu o roubo de mana, não o nível
+  assert.deepEqual(so.buscas.at(-1).stats[0].filters.map((f) => f.id), ['explicit.nivel', 'implicit.daze']); // saiu o roubo de mana, não o nível
   const tres = mercadoCom((b) => (mods(b) < 2 ? [1, 1, 1, 1, 1] : [3, 6, 20])), t = await tres.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
   assert.deepEqual([t.total, tres.buscas.length, !!t.folgada], [3, 2, false]);
   const nada = mercadoCom((b) => (mods(b) < 2 ? [] : [71])), s = await nada.m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
@@ -195,4 +195,10 @@ test('preço: resistências viram uma soma só, com o implícito, e porcentagem 
   assert.deepEqual(buscas[0].stats[0].filters, [{ id: 'pseudo.pseudo_total_elemental_resistance', disabled: false, value: { min: 54 } }]);
   await m.precificar(item.ler('Item Class: Jewels\nRarity: Rare\nB\nSapphire\n--------\nItem Level: 80\n--------\nDamage Penetrates 9% Cold Resistance'), {});
   assert.deepEqual(buscas[1].stats[0].filters, [{ id: 'explicit.pen', disabled: false, value: { min: 8 } }]);
+});
+
+test('preço: se o site recusar a busca por complexidade, tira os mods menos importantes e tenta de novo', async () => {
+  const { custo } = require('../nucleo/custo.js'), { m, buscas } = mercadoCom(() => [5, 5, 6, 6, 7], [], 55), r = await m.precificar(item.ler(CAJADO), { ficha: { pdps: 78 } });
+  assert.equal(r.preco, '5 ex'); assert.ok(custo({ query: buscas.at(-1) }) <= 55);
+  assert.ok(r.filtros.some((f) => f.cortado && !f.ligado)); assert.ok(r.filtros.find((f) => /Level/.test(f.texto)).ligado);
 });

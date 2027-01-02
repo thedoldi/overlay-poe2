@@ -32,6 +32,8 @@ O Path of Building (PoE2) precisa estar instalado, mas não precisa estar aberto
 
 **Preço de raros e mágicos:** a busca usa os mods que pesam no preço, com 80% do valor de cada um. Os que quase não mudam o preço, como vida por inimigo morto, vêm desligados nos filtros, e resistências de armaduras e acessórios entram somadas. Com menos de 5 anúncios na mesma base, ela tenta qualquer base do mesmo tipo (menos cajados, varinhas, cetros e joias). Se ainda houver menos de 3, tira um mod por vez, do menos importante para o mais importante, e o painel diz o que ficou de fora. Quando sai um mod forte, o preço é um *pelo menos*. Se nem assim der, aparece *Preço incerto*. A importância de cada mod fica em `nucleo/importancia.js`.
 
+**Limite do site de trade:** desde 30/12/2026 o site recusa buscas com filtros demais de quem não está logado (*Query is too complex*). O overlay não usa o seu login, então ele calcula o tamanho de cada busca antes de enviar e deixa de fora os filtros menos importantes. Se o site apertar o limite de novo, ele diminui a busca e tenta outra vez. As contas ficam em `nucleo/custo.js`.
+
 **Waystones:** o preço sai do nível e dos bônus do alto (raridade de itens, tamanho dos grupos, raridade e efetividade dos monstros, chance de Waystone). Os mods dos monstros aparecem nos filtros, desligados, e a explicação diz o que cada um deixa mais difícil no mapa.
 
 **Jogo em português:** o Path of Building só lê inglês, então o texto do Ctrl+C é traduzido antes da conta. Um mod que não esteja no dicionário fica fora e aparece em vermelho no painel. O painel de missões do jogo só é reconhecido em inglês.
